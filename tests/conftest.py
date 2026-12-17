@@ -1,6 +1,14 @@
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def _private_data_dir(tmp_path, monkeypatch):
+    """Every test gets its own database and inbox, so nothing touches ~/.keel-finance (session.key lives
+    next to the database). Tests that need a connection use `conn` below."""
+    monkeypatch.setenv("KEEL_DB", str(tmp_path / "test.db"))
+    monkeypatch.setenv("KEEL_INBOX", str(tmp_path / "inbox"))
+
+
 @pytest.fixture()
 def conn(tmp_path, monkeypatch):
     monkeypatch.setenv("KEEL_DB", str(tmp_path / "test.db"))
