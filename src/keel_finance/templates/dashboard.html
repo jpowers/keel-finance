@@ -26,8 +26,11 @@
   </dl>
 </section>
 
-{% if savings_pending > 0 %}
-<a class="flash readyline" href="/savings"><b>{{ savings_pending|cents }} ready to move to savings</b>: money you didn't spend. See goals</a>
+{% if steps %}
+<section class="card">
+  <div class="cardhead"><h2>Next steps</h2>{% if steps|length > 3 %}<a href="/next">See all {{ steps|length }}</a>{% endif %}</div>
+  <ul class="steps-list">{% for s in steps[:3] %}{% include "_step.html" %}{% endfor %}</ul>
+</section>
 {% endif %}
 
 {% include "_skip.html" %}

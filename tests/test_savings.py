@@ -132,7 +132,7 @@ def test_savings_web_flow(conn):
         client.post("/savings/entries", data={"goal_id": gid, "amount": "6.50", "note": "Coffee"})
         page = client.get("/savings").text
         assert "Ready to move: $60.47" in page        # 3 skipped Hulu charges + coffee
-        assert "60.47 ready to move" in client.get("/").text
+        assert "Move the $60.47 you&#39;ve saved" in client.get("/").text
         assert client.get("/insights").status_code == 200
 
         tid = _txn(conn, chk, date.today(), -60.47, "ONLINE TRANSFER TO SAVINGS", "Online Transfer", "Transfer")

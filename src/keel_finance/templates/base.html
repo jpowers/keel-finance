@@ -29,8 +29,8 @@
       {% if ai_enabled() %}<a href="/chat" class="{{ 'on' if p.startswith('/chat') }}">Ask Claude</a>{% endif %}
       <span class="spacer"></span>
       <details class="navmore">
-        <summary class="{{ 'on' if p.split('/')[1] in ('accounts', 'rules', 'admin') }}">More</summary>
-        <div class="menu"><a href="/accounts">Accounts</a><a href="/rules">Rules</a><a href="/admin">Admin</a></div>
+        <summary class="{{ 'on' if p.split('/')[1] in ('next', 'accounts', 'rules', 'admin') }}">More</summary>
+        <div class="menu"><a href="/next">Next steps</a><a href="/accounts">Accounts</a><a href="/rules">Rules</a><a href="/admin">Admin</a></div>
       </details>
       {% set waiting = inbox_waiting() %}
       <a href="/import" class="btn small {{ 'on' if p.startswith('/import') }}">Import{% if waiting %} <span class="badge" title="Files in your inbox need an account">{{ waiting }}</span>{% endif %}</a>
@@ -43,9 +43,9 @@
     <a href="/skip" class="skiptab {{ 'on' if p == '/skip' }}"><span class="plus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Didn't buy</a>
     <a href="/networth" class="{{ 'on' if p.startswith('/networth') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>Net worth</a>
     <details class="more">
-      <summary class="{{ 'on' if p.split('/')[1] in ('retirement', 'insights', 'savings', 'chat', 'accounts', 'rules', 'import', 'admin') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" style="stroke-width:4"/></svg>More</summary>
+      <summary class="{{ 'on' if p.split('/')[1] in ('retirement', 'insights', 'savings', 'chat', 'accounts', 'rules', 'import', 'admin', 'next') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" style="stroke-width:4"/></svg>More</summary>
       <div class="moremenu">
-        <a href="/retirement">Retirement</a><a href="/insights">Cut back</a><a href="/savings">Savings</a>
+        <a href="/next">Next steps</a><a href="/retirement">Retirement</a><a href="/insights">Cut back</a><a href="/savings">Savings</a>
         {% if ai_enabled() %}<a href="/chat">Ask Claude</a>{% endif %}
         <a href="/accounts">Accounts</a><a href="/rules">Rules</a><a href="/import">Import</a><a href="/admin">Admin</a>
       </div>

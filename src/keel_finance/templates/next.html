@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Next steps · Keel{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1>Next steps</h1>
+  <p class="muted">What to do next for saving and retirement, worked out from your own numbers and updated whenever they change.
+    Rules of thumb, not personal financial advice.</p></div></div>
+
+{% if not has_data %}
+<section class="card"><p>Import a few months of statements and suggestions will appear here. <a href="/import">Import statements</a></p></section>
+{% else %}
+{% for key, label in areas.items() %}{% set group = shown|selectattr('area', 'equalto', key)|list %}{% if group %}
+<section class="card">
+  <h2>{{ label }}</h2>
+  <ul class="steps-list grouped">{% for s in group %}{% include "_step.html" %}{% endfor %}</ul>
+</section>
+{% endif %}{% endfor %}
+{% if not shown %}<section class="card"><p>Nothing to do right now. You're on course. Suggestions come back here as your numbers change.</p></section>{% endif %}
+
+{% if hidden %}
+<details class="card"><summary><b>Hidden ({{ hidden|length }})</b></summary>
+  <ul class="steps-list">{% for s in hidden %}
+    <li class="step hiddenstep {{ s.area }}"><div><span class="area">{{ areas[s.area] }}</span><h3>{{ s.title }}</h3>
+      <p class="muted small">Hidden until {{ hidden_until[s.key] }}.</p></div>
+      <div class="acts"><form method="post" action="/next/unhide"><input type="hidden" name="key" value="{{ s.key }}"><button class="link">Show again</button></form></div></li>
+  {% endfor %}</ul>
+</details>
+{% endif %}
+{% endif %}
+{% endblock %}

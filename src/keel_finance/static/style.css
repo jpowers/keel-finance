@@ -412,3 +412,24 @@ a.chip { text-decoration: none; }
 .keyline dd { margin: 0; font-family: var(--serif); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; order: 1; }
 .keyline a { color: inherit; } .keyline a:hover dd { color: var(--accent); }
 
+/* next steps */
+.steps-list { list-style: none; margin: 0; padding: 0; }
+.step { display: grid; grid-template-columns: 1fr auto; gap: 4px 20px; padding: 14px 0; border-top: 1px solid var(--grid); }
+.step:first-child { border-top: 0; padding-top: 4px; }
+.step .area { font-size: 13px; color: var(--muted); }
+.step .area::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; background: var(--accent); vertical-align: 1px; }
+.step.retire .area::before { background: var(--money-in); }
+.step.upkeep .area::before { background: var(--muted); }
+.step.p1 .area::before { background: var(--crit); }
+.step h3 { margin: 2px 0 2px; font-size: 16px; }
+.step p { margin: 0; color: var(--ink-2); font-size: 14.5px; max-width: 70ch; }
+.step .acts { grid-column: 1 / -1; display: flex; gap: 18px; align-items: center; margin-top: 6px; font-size: 14px; flex-wrap: wrap; }
+.step .acts form { margin: 0; display: flex; gap: 16px; }
+.step .acts button.link { color: var(--muted); font-size: 14px; }
+.step .acts button.link:hover { color: var(--ink); }
+.step .impact { grid-row: 1; grid-column: 2; text-align: right; font-family: var(--serif); font-weight: 600; font-size: 19px; color: var(--good); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.step .impact small { display: block; font-family: var(--sans, inherit); font-weight: normal; font-size: 12px; color: var(--muted); }
+.step.hiddenstep { opacity: .7; }
+.steps-list.grouped .area { display: none; }
+@media (max-width: 640px) { .step { grid-template-columns: 1fr; } .step .impact { grid-row: auto; grid-column: 1; text-align: left; font-size: 16px; } .step .impact small { display: inline; margin-left: 4px; } }
+@media (prefers-reduced-motion: no-preference) { .step.htmx-swapping { opacity: 0; transition: opacity .25s; } }

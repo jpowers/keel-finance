@@ -223,6 +223,13 @@ CREATE TABLE IF NOT EXISTS ai_reports (
     content     TEXT NOT NULL   -- JSON
 );
 
+-- Next-step suggestions you've hidden ("Not now" or "Done"), until a date.
+CREATE TABLE IF NOT EXISTS suggestion_hidden (
+    key    TEXT PRIMARY KEY,
+    until  TEXT NOT NULL,
+    how    TEXT NOT NULL DEFAULT 'later'   -- later | done
+);
+
 -- Every request sent to Claude (see ailog.py). Viewable on the Admin page.
 CREATE TABLE IF NOT EXISTS ai_log (
     id           INTEGER PRIMARY KEY,

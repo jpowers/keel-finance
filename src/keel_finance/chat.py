@@ -22,7 +22,7 @@ from typing import Iterator
 
 import anthropic
 
-from . import ai, ailog, analytics, config, db, insights, networth, retire, savings
+from . import advice, ai, ailog, analytics, config, db, insights, networth, retire, savings
 
 BINDING_BETA = "thinking-binding-controls-2026-08-01"
 MAX_TXNS = 5000
@@ -30,7 +30,7 @@ MAX_TXNS = 5000
 INSTRUCTIONS = """You're a personal finance coach chatting with one person about their own money, inside a \
 private budgeting app they run on their computer. Below this message is a snapshot of their data from the \
 app: monthly totals, spending by category and merchant, recurring charges, the app's rule-based findings, \
-the savings plan Claude generated earlier (if any), their net worth, savings goals, account balances and \
+the savings plan Claude generated earlier (if any), the next steps the app suggests, their net worth, savings goals, account balances and \
 holdings, and their transactions for the last 12 months.
 
 Help them understand their spending and decide what to change. Ground answers in their actual numbers: name \
@@ -96,11 +96,14 @@ def build_snapshot(conn: sqlite3.Connection) -> list[dict]:
                 for b in analytics.latest_balances(conn)]
     since = max(start, end - timedelta(days=365)).isoformat()
     txns, shown, total = _transactions_csv(conn, since)
+    steps = advice.for_claude(conn)
 
     parts = [
         f"Today is {today}. Imported data covers {start.isoformat()} to {end.isoformat()}.",
         "## Summary (JSON)\n" + json.dumps(summary, indent=1, default=str),
         "## Accounts\n" + json.dumps(accounts, indent=1, default=str),
+        "## Next steps the app is suggesting (rule-based, shown on the dashboard)\n"
+        + (json.dumps(steps, indent=1) if steps else "None right now."),
         "## The app's findings\n" + json.dumps([{"title": i.title, "detail": i.detail, "est_annual_savings": i.annual_savings}
                                                  for i in found], indent=1),
         "## Savings plan Claude generated earlier\n" + (

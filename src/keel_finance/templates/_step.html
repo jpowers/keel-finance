@@ -1,0 +1,16 @@
+<li class="step {{ s.area }} p{{ s.priority }}">
+  <div>
+    <span class="area">{{ areas[s.area] }}</span>
+    <h3>{{ s.title }}</h3>
+    <p>{{ s.detail }}</p>
+  </div>
+  {% if s.impact >= 1 %}<div class="impact">{{ s.impact|money }}<small>a year</small></div>{% endif %}
+  <div class="acts">
+    {% if s.href %}<a href="{{ s.href }}">{{ s.action }}</a>{% endif %}
+    <form method="post" action="/next/hide" hx-post="/next/hide" hx-target="closest li" hx-swap="outerHTML swap:250ms">
+      <input type="hidden" name="key" value="{{ s.key }}"><input type="hidden" name="back" value="{{ request.url.path }}">
+      <button class="link" name="how" value="later" title="Hide for a month">Not now</button>
+      <button class="link" name="how" value="done" title="Hide for six months">Done</button>
+    </form>
+  </div>
+</li>

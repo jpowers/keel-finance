@@ -19,7 +19,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse,
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import ai, ailog, analytics, auth, categorize, chat, config, crypto, db, ingest, insights, networth, retire, savings, sync
+from . import advice, ai, ailog, analytics, auth, categorize, chat, config, crypto, db, ingest, insights, networth, retire, savings, sync
 from .importers import SUPPORTED
 
 HERE = Path(__file__).parent
@@ -166,7 +166,7 @@ def dashboard(request: Request, months: int = 12, conn: sqlite3.Connection = Dep
         savings_rate=(avg_income - avg_spend) / avg_income if avg_income > 0 else None,
         cats=cats, merchants=merchants, essential_share=essential_total / total,
         insights=found[:5], potential=sum(i.annual_savings for i in found), show_recent=True, **_skip_ctx(conn, "/"),
-        n_full=len(full),
+        n_full=len(full), steps=advice.visible(conn)[0], areas=advice.AREAS,
         recurring_total=sum(r.annual_cost for r in recurring if r.active),
         chart=json.dumps({
             "months": [t["month"] for t in totals],
@@ -242,6 +242,31 @@ def ai_categorize(conn: sqlite3.Connection = Depends(get_conn)):
         return redirect("/transactions?category=__none__", str(e), error=True)
     return redirect("/transactions", f"Claude categorized {res['transactions']} transactions across {res['merchants']} merchants. "
                                      "Correct any it got wrong and your choice will stick.")
+
+
+# ----------------------------------------------------------------- next steps
+
+@app.get("/next", response_class=HTMLResponse)
+def next_steps(request: Request, conn: sqlite3.Connection = Depends(get_conn)):
+    shown, hidden = advice.visible(conn)
+    return render(request, "next.html", shown=shown, hidden=hidden, areas=advice.AREAS,
+                  hidden_until=advice.hidden(conn), has_data=analytics.data_range(conn) is not None)
+
+
+@app.post("/next/hide")
+def next_hide(request: Request, key: str = Form(...), how: str = Form("later"), back: str = Form("/next"),
+              conn: sqlite3.Connection = Depends(get_conn)):
+    advice.hide(conn, key, how)
+    if request.headers.get("hx-request"):
+        return HTMLResponse("")
+    msg = "Marked done. It won't come back for six months." if how == "done" else "Hidden for a month."
+    return redirect(back if back.startswith("/") and not back.startswith("//") else "/next", msg)
+
+
+@app.post("/next/unhide")
+def next_unhide(key: str = Form(...), conn: sqlite3.Connection = Depends(get_conn)):
+    advice.unhide(conn, key)
+    return redirect("/next", "Showing it again.")
 
 
 # --------------------------------------------------------------------- import

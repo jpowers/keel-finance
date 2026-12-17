@@ -137,6 +137,24 @@ to Claude (`claude-opus-5-5`, override with `KEEL_MODEL`) for a ranked, specific
 plan. Use "Preview exactly what's sent" to see the payload. Set `KEEL_DISABLE_AI=1` to
 turn every AI feature off.
 
+## Next steps
+
+The dashboard shows your top three **next steps**, and **More → Next steps** lists them all, grouped
+into saving, retirement, and keeping your numbers current. They're worked out locally (no AI) from
+your own data every time you open the page, so they change as your situation does:
+
+- pay down a card balance that's charging interest
+- build a cash cushion of three months' spending, or put cash beyond six months to work
+- raise your savings rate toward 15%, and the biggest single saving the Cut back page found
+- move money you've saved toward your goals
+- add retirement accounts, notice a year with no contributions, set up the retirement plan, close
+  the gap when the plan falls short of your confidence target (retire later or spend less), revisit
+  a plan that's months old, and catch-up contributions from age 50
+- import recent statements and update stale balances
+
+**Not now** hides a suggestion for a month and **Done** for six months; it comes back if it still
+applies. Ask Claude sees the current list too. These are rules of thumb, not personal financial advice.
+
 ## Ask Claude
 
 The **Ask Claude** page is a chat about your finances (also reachable from "Discuss this plan with
