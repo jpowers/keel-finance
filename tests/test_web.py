@@ -41,3 +41,15 @@ def test_transaction_filters_accept_blank_fields_like_a_browser_sends(conn):
         r = client.get("/transactions", params={"q": "", "account": str(acct), "category": "__none__", "month": "2026-01", "page": ""})
         assert r.status_code == 200 and "3 shown" in r.text
         assert client.get("/transactions", params={"account": "abc", "page": "x"}).status_code == 200
+
+
+def test_browser_libraries_are_served_locally(conn):
+    from fastapi.testclient import TestClient
+    from keel_finance.web import app
+
+    c = TestClient(app)
+    page = c.get("/").text
+    assert "/static/vendor/htmx.min.js" in page and "cdn.jsdelivr.net" not in page
+    for name in ("htmx.min.js", "chart.umd.min.js", "marked.min.js", "purify.min.js"):
+        r = c.get(f"/static/vendor/{name}")
+        assert r.status_code == 200 and len(r.content) > 10_000

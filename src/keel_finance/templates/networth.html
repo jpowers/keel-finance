@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Net worth · Keel{% endblock %}
-{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>{% endblock %}
+{% block head %}<script src="/static/vendor/chart.umd.min.js"></script>{% endblock %}
 {% macro delta(v, label) %}{% if v is not none %}<span class="delta {{ 'up' if v > 0 else 'down' if v < 0 }}">{{ '+' if v > 0 }}{{ v|money }}</span> {{ label }}{% endif %}{% endmacro %}
 {% macro value_form(ln) %}
 <details class="inline"><summary>{{ 'Update' if ln.value is not none else 'Add value' }}</summary><div class="pop">
