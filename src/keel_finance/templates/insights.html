@@ -18,7 +18,7 @@
     {% set total = report.recommendations|sum(attribute='est_monthly_savings') %}
     <p class="muted">Estimated total: <b>{{ total|money }}/month</b> ({{ (total * 12)|money }}/year) · generated {{ report.created_at }} UTC</p>
     <form method="post" action="/chat/new" class="discuss"><input type="hidden" name="message" value="I'd like to talk through my savings plan. Which recommendation should I start with, and what would the first week look like?">
-      <button class="btn ghost small">Discuss this plan with Claude →</button></form>
+      <button class="btn ghost small">Discuss this plan with Claude</button></form>
     <ol class="recs">
       {% for r in report.recommendations %}
       <li><div class="rechead"><b>{{ r.title }}</b><span class="pill {{ r.difficulty }}">{{ r.difficulty }}</span><span class="save">{{ r.est_monthly_savings|money }}/mo</span></div>
@@ -47,7 +47,7 @@
     <tbody>{% for r in recurring %}
       <tr class="{{ '' if r.active else 'dim' }}"><td><a href="/transactions?q={{ r.merchant|urlencode }}">{{ r.merchant }}</a>
         {% if r.price_change %}<span class="tag warn">▲ {{ r.price_change|cents }}</span>{% endif %}{% if not r.active %}<span class="tag">inactive</span>{% endif %}
-        {% if r.active %}<div class="small"><a href="/savings?cancel={{ r.merchant|urlencode }}#add">Cancelled it? Save the money →</a></div>{% endif %}</td>
+        {% if r.active %}<div class="small"><a href="/savings?cancel={{ r.merchant|urlencode }}#add">Cancelled it? Save the money</a></div>{% endif %}</td>
         <td>{{ r.category }}</td><td>{{ r.cadence }}</td><td class="num">{{ r.typical_amount|cents }}</td>
         <td class="num">{{ r.annual_cost|money }}</td><td class="nowrap">{{ r.last_date }}</td></tr>
     {% else %}<tr><td colspan="6" class="muted">None detected yet. Needs a few months of data.</td></tr>{% endfor %}</tbody>

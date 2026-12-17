@@ -3,8 +3,8 @@
   "short_name": "Keel",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f7f6f3",
-  "theme_color": "#1c5cab",
+  "background_color": "#F1F4F2",
+  "theme_color": "#16283A",
   "icons": [{"src": "/static/icon-180.png", "sizes": "180x180", "type": "image/png"},
             {"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml"}],
   "shortcuts": [{"name": "Didn't buy it", "url": "/skip"}]

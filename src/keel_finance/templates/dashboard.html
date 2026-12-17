@@ -1,36 +1,40 @@
 {% extends "base.html" %}
 {% block head %}<script src="/static/vendor/chart.umd.min.js"></script>{% endblock %}
 {% block content %}
-<div class="pagehead">
-  <div>
-    <h1>Dashboard</h1>
-    <p class="muted">Data from {{ start.strftime('%b %-d, %Y') }} to {{ end.strftime('%b %-d, %Y') }}</p>
+<section class="course">
+  <div class="when">
+    <span>{{ start.strftime('%b %-d, %Y') }} to {{ end.strftime('%b %-d, %Y') }}</span>
+    <form class="seg" aria-label="Period">
+      {% for n in [3, 6, 12, 24] %}<button name="months" value="{{ n }}" class="{{ 'on' if months == n }}">{{ n }} months</button>{% endfor %}
+    </form>
   </div>
-  <form class="seg">
-    {% for n in [3, 6, 12, 24] %}<button name="months" value="{{ n }}" class="{{ 'on' if months == n }}">{{ n }}m</button>{% endfor %}
-  </form>
-</div>
+  {% set span = 'the last ' ~ n_full ~ ' months' if n_full > 1 else 'the last month' %}
+  <h1 class="headline">
+    {%- if savings_rate is none -%}
+      You spent <b>{{ avg_spend|money }}</b> a month over {{ span }}.
+    {%- elif savings_rate >= 0 -%}
+      You kept <b class="in">{{ (avg_income - avg_spend)|money }}</b> a month over {{ span }}, {{ '%.0f' % (savings_rate * 100) }}% of what came in.
+    {%- else -%}
+      You spent <b class="out">{{ (avg_spend - avg_income)|money }}</b> a month more than came in over {{ span }}.
+    {%- endif -%}
+  </h1>
+  <dl class="keyline">
+    <div><dt>spent a month</dt><dd>{{ avg_spend|money }}</dd></div>
+    <div><dt>came in a month</dt><dd>{{ avg_income|money }}</dd></div>
+    {% if net_worth is not none %}<a href="/networth"><div><dt>net worth</dt><dd>{{ net_worth|money }}</dd></div></a>{% endif %}
+    {% if potential %}<a href="/insights"><div><dt>a year you could save</dt><dd>{{ potential|money }}</dd></div></a>{% endif %}
+  </dl>
+</section>
 
 {% if savings_pending > 0 %}
-<a class="flash readyline" href="/savings"><b>{{ savings_pending|cents }} ready to move to savings</b>: money you didn't spend. See goals →</a>
+<a class="flash readyline" href="/savings"><b>{{ savings_pending|cents }} ready to move to savings</b>: money you didn't spend. See goals</a>
 {% endif %}
-
-<section class="tiles">
-  {% if net_worth is not none %}<a class="tile link" href="/networth"><span class="label">Net worth</span><span class="big">{{ net_worth|money }}</span><span class="sub">See breakdown →</span></a>{% endif %}
-  <div class="tile"><span class="label">Avg monthly spending</span><span class="big">{{ avg_spend|money }}</span></div>
-  <div class="tile"><span class="label">Avg monthly income</span><span class="big">{{ avg_income|money }}</span></div>
-  <div class="tile"><span class="label">Savings rate</span>
-    <span class="big">{% if savings_rate is not none %}{{ '%.0f' % (savings_rate * 100) }}%{% else %}—{% endif %}</span>
-    <span class="sub">{% if savings_rate is not none %}{{ (avg_income - avg_spend)|money }}/mo left over{% else %}no income found{% endif %}</span></div>
-  <div class="tile accent"><span class="label">Potential savings found</span><span class="big">{{ potential|money }}<small>/yr</small></span>
-    <a class="sub" href="/insights">See how →</a></div>
-</section>
 
 {% include "_skip.html" %}
 
 <section class="card">
   <h2>Spending and income by month</h2>
-  <div class="legend"><span><i class="sw s1"></i>Spending</span><span><i class="sw s2 line"></i>Income</span><span class="muted"><i class="sw s1 hatch"></i>Partial month</span></div>
+  <div class="legend"><span><i class="sw s1"></i>Spending</span><span><i class="sw in line"></i>Income</span><span class="muted"><i class="sw s1 hatch"></i>Partial month</span></div>
   <div class="chartbox"><canvas id="trend" role="img" aria-label="Monthly spending and income"></canvas></div>
   <details class="tableview"><summary>Show as table</summary>
     <table class="data"><thead><tr><th>Month</th><th class="num">Spending</th><th class="num">Income</th><th class="num">Net</th></tr></thead>
@@ -41,8 +45,8 @@
 
 <div class="grid2">
   <section class="card">
-    <h2>Where it went <span class="muted">· last {{ months }} months</span></h2>
-    <p class="muted small">Needs are {{ '%.0f' % (essential_share * 100) }}% of spending; the rest is discretionary.</p>
+    <h2>Where it went</h2>
+    <p class="muted small">Last {{ months }} months. Needs are {{ '%.0f' % (essential_share * 100) }}% of spending; the rest is discretionary.</p>
     {% set maxc = cats[0].total if cats else 1 %}
     <ul class="bars">
       {% for c in cats %}
@@ -57,19 +61,12 @@
     <h2>Top merchants</h2>
     <table class="data">
       <tbody>{% for m in merchants %}
-        <tr><td><a href="/transactions?q={{ m.merchant|urlencode }}">{{ m.merchant }}</a><div class="muted small">{{ m.category }} · {{ m.count }}×</div></td>
+        <tr><td><a href="/transactions?q={{ m.merchant|urlencode }}">{{ m.merchant }}</a><div class="muted small">{{ m.category }}, {{ m.count }} {{ "time" if m.count == 1 else "times" }}</div></td>
             <td class="num">{{ m.total|money }}</td></tr>{% endfor %}
       </tbody>
     </table>
   </section>
 </div>
-
-{% if insights %}
-<section class="card">
-  <div class="cardhead"><h2>Biggest opportunities</h2><a href="/insights">All insights →</a></div>
-  {% for i in insights %}{% include "_insight.html" %}{% endfor %}
-</section>
-{% endif %}
 
 <script>
 (() => {
@@ -89,7 +86,7 @@
         {type: "bar", label: "Spending", data: d.spending, order: 2,
          backgroundColor: d.partial.map(p => p ? hatch : v("--series-1")),
          borderRadius: {topLeft: 4, topRight: 4}, borderSkipped: "bottom", maxBarThickness: 36},
-        {type: "line", label: "Income", data: d.income, order: 1, borderColor: v("--series-2"), backgroundColor: v("--series-2"),
+        {type: "line", label: "Income", data: d.income, order: 1, borderColor: v("--money-in"), backgroundColor: v("--money-in"),
          borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, pointBorderColor: v("--surface"), pointBorderWidth: 2, tension: 0},
       ],
     },

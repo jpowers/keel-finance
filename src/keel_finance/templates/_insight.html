@@ -1,6 +1,6 @@
 <div class="insight {{ i.severity }}">
   <span class="sev" aria-label="{{ i.severity }}">{{ {'alert': '!', 'warn': '▲', 'info': 'i'}[i.severity] }}</span>
   <div class="body"><b>{{ i.title }}</b><p>{{ i.detail }}</p>
-    {% if i.kind == 'discretionary' %}<a class="small" href="/savings?category={{ i.data.category|urlencode }}#add">Spend less and save the difference →</a>{% endif %}</div>
+    {% if i.kind == 'discretionary' %}<a class="small" href="/savings?category={{ i.data.category|urlencode }}#add">Spend less and save the difference</a>{% endif %}</div>
   {% if i.annual_savings > 0 %}<div class="save"><span>{{ i.annual_savings|money }}</span><small>per year</small></div>{% endif %}
 </div>

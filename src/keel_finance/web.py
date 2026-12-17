@@ -166,6 +166,7 @@ def dashboard(request: Request, months: int = 12, conn: sqlite3.Connection = Dep
         savings_rate=(avg_income - avg_spend) / avg_income if avg_income > 0 else None,
         cats=cats, merchants=merchants, essential_share=essential_total / total,
         insights=found[:5], potential=sum(i.annual_savings for i in found), show_recent=True, **_skip_ctx(conn, "/"),
+        n_full=len(full),
         recurring_total=sum(r.annual_cost for r in recurring if r.active),
         chart=json.dumps({
             "months": [t["month"] for t in totals],

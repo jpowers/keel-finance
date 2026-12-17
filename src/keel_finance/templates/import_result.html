@@ -7,7 +7,7 @@
   {% if r.error %}<div class="flash err">{{ r.error }}</div>
   {% else %}{% set x = r.result %}
     <p><b>{{ x.added }}</b> new transactions{% if x.skipped %}, {{ x.skipped }} already imported (skipped){% endif %}{% if x.matched %}, {{ x.matched }} already there from bank sync{% endif %}{% if x.holdings %}, {{ x.holdings }} holdings{% endif %}.
-    {% if x.uncategorized %}<a href="/transactions?category=__none__">{{ x.uncategorized }} need a category →</a>{% endif %}</p>
+    {% if x.uncategorized %}<a href="/transactions?category=__none__">{{ x.uncategorized }} need a category</a>{% endif %}</p>
     {% for w in x.warnings %}<p class="muted small">⚠ {{ w }}</p>{% endfor %}
   {% endif %}
 </section>

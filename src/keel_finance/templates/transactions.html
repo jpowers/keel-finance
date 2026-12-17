@@ -33,7 +33,7 @@
   {% set qs = '&q=' ~ (f.q|urlencode) ~ '&account=' ~ (f.account or '') ~ '&category=' ~ (f.category|urlencode) ~ '&month=' ~ f.month %}
   {% if page > 1 %}<a href="?page={{ page - 1 }}{{ qs }}">← Newer</a>{% endif %}
   <span>Page {{ page }} of {{ pages }}</span>
-  {% if page < pages %}<a href="?page={{ page + 1 }}{{ qs }}">Older →</a>{% endif %}
+  {% if page < pages %}<a href="?page={{ page + 1 }}{{ qs }}">Older</a>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

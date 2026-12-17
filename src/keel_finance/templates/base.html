@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1c5cab">
+  <meta name="theme-color" content="#fbfcfb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#14222f" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Keel">
   <link rel="apple-touch-icon" href="/static/icon-180.png">
@@ -16,19 +17,21 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/">Keel</a>
+    <a class="brand" href="/"><img src="/static/icon.svg" alt="" width="28" height="28">Keel</a>
     <nav>
       {% set p = request.url.path %}
       <a href="/" class="{{ 'on' if p == '/' }}">Dashboard</a>
-      <a href="/networth" class="{{ 'on' if p.startswith('/networth') }}">Net worth</a>
-      <a href="/retirement" class="{{ 'on' if p.startswith('/retirement') }}">Retirement</a>
       <a href="/transactions" class="{{ 'on' if p.startswith('/transactions') }}">Transactions</a>
       <a href="/insights" class="{{ 'on' if p.startswith('/insights') }}">Cut back</a>
       <a href="/savings" class="{{ 'on' if p.startswith('/savings') }}">Savings</a>
+      <a href="/networth" class="{{ 'on' if p.startswith('/networth') }}">Net worth</a>
+      <a href="/retirement" class="{{ 'on' if p.startswith('/retirement') }}">Retirement</a>
       {% if ai_enabled() %}<a href="/chat" class="{{ 'on' if p.startswith('/chat') }}">Ask Claude</a>{% endif %}
-      <a href="/accounts" class="{{ 'on' if p.startswith('/accounts') }}">Accounts</a>
-      <a href="/rules" class="{{ 'on' if p.startswith('/rules') }}">Rules</a>
-      <a href="/admin" class="{{ 'on' if p.startswith('/admin') }}">Admin</a>
+      <span class="spacer"></span>
+      <details class="navmore">
+        <summary class="{{ 'on' if p.split('/')[1] in ('accounts', 'rules', 'admin') }}">More</summary>
+        <div class="menu"><a href="/accounts">Accounts</a><a href="/rules">Rules</a><a href="/admin">Admin</a></div>
+      </details>
       {% set waiting = inbox_waiting() %}
       <a href="/import" class="btn small {{ 'on' if p.startswith('/import') }}">Import{% if waiting %} <span class="badge" title="Files in your inbox need an account">{{ waiting }}</span>{% endif %}</a>
     </nav>
@@ -57,7 +60,7 @@
   <script>
     // Tapping outside an open menu or popover closes it.
     document.addEventListener("click", e => {
-      document.querySelectorAll("details.more[open], details.inline[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; });
+      document.querySelectorAll("details.more[open], details.inline[open], details.navmore[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; });
     });
     document.body.addEventListener("toast", e => {
       const t = document.getElementById("toast");
