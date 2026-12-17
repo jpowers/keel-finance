@@ -7,6 +7,9 @@ it categorizes spending, finds recurring charges, fees, price hikes and duplicat
 Everything runs on your machine. Data lives in `~/.keel-finance/finance.db` and the server only
 listens on `127.0.0.1`.
 
+> **Not financial advice.** Keel is a personal tool. Its findings, projections and
+> Claude's suggestions are estimates that can be wrong; check them before acting on them.
+
 ## Quick start
 
 ```bash
@@ -189,3 +192,12 @@ Layout: `importers/` (CSV, OFX → `ParsedStatement`), `store.py` (dedup + save)
 - PDF statement import
 - Budgets per category with alerts
 - Investment fee analysis (expense ratios) and allocation drift
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for how the app is meant to be run and how to report a vulnerability.
+
+## License
+
+[MIT](LICENSE). Bundled browser libraries keep their own licenses; see
+[`src/keel_finance/static/vendor/README.md`](src/keel_finance/static/vendor/README.md).

@@ -5,6 +5,9 @@ description = "Local-first personal finance app: import statements, find savings
 authors = [
     { name = "Jay Powers", email = "jay@vermonster.com" }
 ]
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "anthropic>=2.10.0",
