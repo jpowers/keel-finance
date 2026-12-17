@@ -223,6 +223,25 @@ CREATE TABLE IF NOT EXISTS ai_reports (
     content     TEXT NOT NULL   -- JSON
 );
 
+-- Every request sent to Claude (see ailog.py). Viewable on the Admin page.
+CREATE TABLE IF NOT EXISTS ai_log (
+    id           INTEGER PRIMARY KEY,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    feature      TEXT NOT NULL,     -- chat | categorize | savings_plan
+    model        TEXT,
+    system_hash  TEXT,              -- system prompt, stored once in ai_log_blobs
+    request      TEXT NOT NULL,     -- JSON: everything else passed to the API (messages, settings, output schema)
+    response     TEXT,              -- JSON: reply text, or the structured result
+    usage        TEXT,              -- JSON token counts
+    stop_reason  TEXT,
+    error        TEXT,
+    duration_ms  INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS ai_log_blobs (
+    hash  TEXT PRIMARY KEY,
+    text  TEXT NOT NULL
+);
 """
 
 # (name, kind, essential)

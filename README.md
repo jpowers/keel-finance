@@ -143,6 +143,14 @@ months of transactions (date, account name, merchant, category, amount; no raw s
 account numbers). The snapshot is frozen for that chat; if you import more statements, start a new
 chat to include them. Chats are saved locally. "See exactly what's sent" shows the full context.
 
+## Admin
+
+**Admin** (in the top menu, or More on a phone) shows where your data lives, which settings files were
+loaded, the Claude model, and a **Claude request log**: every request the app sends to Claude (chat
+turns, categorization, savings plans) with the full system prompt, messages, reply, token counts and
+any error. Click an entry to read it, or open **Raw JSON**. The newest 300 are kept in your local
+database; **Clear log** deletes them.
+
 ## Savings goals
 
 The **Savings** page turns money you didn't spend into transfers toward goals (e.g. an emergency

@@ -17,7 +17,7 @@ from typing import Literal
 import anthropic
 from pydantic import BaseModel, Field, create_model
 
-from . import analytics, config, insights
+from . import ailog, analytics, config, insights
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 BATCH_SIZE = 120
@@ -33,27 +33,34 @@ def _client() -> anthropic.Anthropic:
     return anthropic.Anthropic()
 
 
-def _parse(output_format: type[BaseModel], *, system: str, prompt: str, effort: str):
+def _parse(conn: sqlite3.Connection, feature: str, output_format: type[BaseModel], *, system: str, prompt: str, effort: str):
     client = _client()
+    request = dict(
+        model=config.CLAUDE_MODEL,
+        max_tokens=16000,
+        output_config={"effort": effort},
+        # If a safety classifier declines, the API retries on a fallback model in the same call.
+        betas=[FALLBACK_BETA],
+        fallbacks="default",
+        system=system,
+        messages=[{"role": "user", "content": prompt}],
+    )
+    log = {**request, "output_schema": output_format.model_json_schema()}
+    timer = ailog.Timer()
     try:
-        response = client.beta.messages.parse(
-            model=config.CLAUDE_MODEL,
-            max_tokens=16000,
-            output_config={"effort": effort},
-            # If a safety classifier declines, the API retries on a fallback model in the same call.
-            betas=[FALLBACK_BETA],
-            fallbacks="default",
-            system=system,
-            messages=[{"role": "user", "content": prompt}],
-            output_format=output_format,
-        )
+        response = client.beta.messages.parse(**request, output_format=output_format)
     except anthropic.APIError as e:
+        ailog.record(conn, feature, log, error=describe_error(e), ms=timer.ms)
         raise AIError(describe_error(e)) from e
+    parsed = response.parsed_output
+    ailog.record(conn, feature, log, response=parsed.model_dump() if parsed is not None else
+                 "".join(getattr(b, "text", "") for b in response.content),
+                 usage=response.usage, stop_reason=response.stop_reason, ms=timer.ms)
     if response.stop_reason == "refusal":
         raise AIError("Claude declined this request.")
-    if response.stop_reason == "max_tokens" or response.parsed_output is None:
+    if response.stop_reason == "max_tokens" or parsed is None:
         raise AIError("Claude's response was incomplete. Try again (or with fewer transactions).")
-    return response.parsed_output
+    return parsed
 
 
 def describe_error(e: Exception) -> str:
@@ -112,7 +119,7 @@ def categorize_uncategorized(conn: sqlite3.Connection) -> dict:
         lines = [{"merchant": r["merchant"], "sample_description": _scrub(r["sample"]),
                   "typical_amount": r["avg_amount"], "count": r["n"]} for r in batch]
         prompt = "Categorize each merchant. Return one assignment per merchant, using the merchant string exactly as given.\n\n" + json.dumps(lines, indent=1)
-        result = _parse(Result, system=system, prompt=prompt, effort="low")
+        result = _parse(conn, "categorize", Result, system=system, prompt=prompt, effort="low")
         wanted = {r["merchant"] for r in batch}
         for a in result.assignments:
             if a.merchant not in wanted or a.category == "Unknown":
@@ -191,7 +198,7 @@ def savings_analysis(conn: sqlite3.Connection) -> dict:
         "the data have already been excluded from monthly totals."
     )
     prompt = "Here is my financial data as JSON. Where can I cut back?\n\n" + json.dumps(context, indent=1, default=str)
-    report = _parse(SavingsReport, system=system, prompt=prompt, effort="high")
+    report = _parse(conn, "savings_plan", SavingsReport, system=system, prompt=prompt, effort="high")
     content = report.model_dump()
     conn.execute("INSERT INTO ai_reports(content) VALUES (?)", (json.dumps(content),))
     return content

@@ -22,7 +22,7 @@ from typing import Iterator
 
 import anthropic
 
-from . import ai, analytics, config, db, insights, networth, retire, savings
+from . import ai, ailog, analytics, config, db, insights, networth, retire, savings
 
 BINDING_BETA = "thinking-binding-controls-2026-08-01"
 MAX_TXNS = 5000
@@ -176,21 +176,23 @@ def stream_reply(thread_id: int, user_text: str) -> Iterator[str]:
             conn.commit()
             return _event("error", message)
 
+        request = dict(
+            model=thread["model"],
+            max_tokens=64000,
+            system=json.loads(thread["system"]),
+            messages=history(conn, thread_id),
+            # Opus 5.5 always thinks; say explicitly what to do if an earlier thinking block can't be validated.
+            thinking={"type": "adaptive", "block_binding": {"prefix_mismatch_behavior": "drop_block"}},
+            output_config={"effort": "medium"},
+            cache_control={"type": "ephemeral"},  # cache the frozen context + history between turns
+            betas=[ai.FALLBACK_BETA, BINDING_BETA],
+            fallbacks="default",
+        )
+        timer = ailog.Timer()
         try:
             client = ai._client()
             yield _event("status", "thinking")
-            with client.beta.messages.stream(
-                model=thread["model"],
-                max_tokens=64000,
-                system=json.loads(thread["system"]),
-                messages=history(conn, thread_id),
-                # Opus 5.5 always thinks; say explicitly what to do if an earlier thinking block can't be validated.
-                thinking={"type": "adaptive", "block_binding": {"prefix_mismatch_behavior": "drop_block"}},
-                output_config={"effort": "medium"},
-                cache_control={"type": "ephemeral"},  # cache the frozen context + history between turns
-                betas=[ai.FALLBACK_BETA, BINDING_BETA],
-                fallbacks="default",
-            ) as stream:
+            with client.beta.messages.stream(**request) as stream:
                 for event in stream:
                     if event.type == "content_block_delta" and event.delta.type == "text_delta":
                         yield _event("text", event.delta.text)
@@ -199,8 +201,11 @@ def stream_reply(thread_id: int, user_text: str) -> Iterator[str]:
             yield fail(str(e))
             return
         except anthropic.APIError as e:
+            ailog.record(conn, "chat", request, error=ai.describe_error(e), ms=timer.ms)
             yield fail(ai.describe_error(e))
             return
+        ailog.record(conn, "chat", request, response="".join(getattr(b, "text", "") for b in final.content),
+                     usage=final.usage, stop_reason=final.stop_reason, ms=timer.ms)
 
         if final.stop_reason == "refusal":
             yield fail("Claude declined to answer that. Try rephrasing.")

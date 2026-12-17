@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Claude request · Admin{% endblock %}
+{% block content %}
+<div class="pagehead"><div><p class="small"><a href="/admin#ailog">← Admin</a></p>
+  <h1>{{ e.label }} · {{ e.created_at|localtime }}</h1>
+  <p class="muted">{{ e.model }} · {{ "{:,}".format(e.tokens.input) }} tokens in ({{ "{:,}".format(e.tokens.cached) }} from cache)
+    · {{ "{:,}".format(e.tokens.output) }} out{% if e.duration_ms %} · {{ "%.1f"|format(e.duration_ms / 1000) }}s{% endif %}
+    {% if e.stop_reason %} · stop: {{ e.stop_reason }}{% endif %}</p></div>
+  <a class="btn small ghost" href="/admin/ai/{{ e.id }}/raw" target="_blank">Raw JSON</a></div>
+
+{% if e.error %}<div class="flash err">{{ e.error }}</div>{% endif %}
+
+<details class="card" {{ 'open' if (e.system_text or '')|length < 20000 }}>
+  <summary><b>System prompt</b> <span class="muted small">· {{ "{:,}".format((e.system_text or '')|length) }} characters</span></summary>
+  <pre class="log">{{ e.system_text or '(none)' }}</pre>
+</details>
+
+<section class="card">
+  <h2>Messages</h2>
+  {% for m in e.messages %}
+    <div class="logmsg"><div class="muted small"><b>{{ 'You' if m.role == 'user' else 'Claude' }}</b>{% if loop.last and m.role == 'user' %} · this request{% endif %}</div>
+      {% for p in m.parts %}{% if p.kind == 'note' %}<p class="muted small">{{ p.text }}</p>{% else %}<pre class="log">{{ p.text }}</pre>{% endif %}{% endfor %}</div>
+  {% endfor %}
+</section>
+
+{% if e.response_text is not none %}<section class="card">
+  <h2>Claude's reply</h2>
+  <pre class="log">{{ e.response_text }}</pre>
+</section>{% endif %}
+
+<details class="card"><summary><b>Request settings</b></summary><pre class="log">{{ e.settings }}</pre></details>
+{% if e.output_schema %}<details class="card"><summary><b>Required reply format (JSON schema)</b></summary><pre class="log">{{ e.output_schema }}</pre></details>{% endif %}
+{% endblock %}

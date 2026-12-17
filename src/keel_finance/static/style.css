@@ -373,3 +373,9 @@ details.inline > summary.btn.ghost { color: var(--accent); }
 .login img { border-radius: 14px; }
 .login form { margin-top: 16px; }
 .login input { font-size: 16px; text-align: center; }
+
+/* admin: Claude request log */
+pre.log { white-space: pre-wrap; word-break: break-word; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--grid); border-radius: 6px; padding: 10px 12px; margin: 6px 0 0; max-height: 70vh; overflow: auto; }
+.logmsg + .logmsg { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.wrap { word-break: break-all; }
+a.chip { text-decoration: none; }

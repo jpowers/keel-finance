@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Admin · Keel{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1>Admin</h1>
+  <p class="muted">App settings, and a log of everything sent to Claude.</p></div></div>
+
+<div class="grid2">
+<section class="card">
+  <h2>This app</h2>
+  <table class="data">{% for k, v in info.items() %}<tr><td class="muted">{{ k }}</td><td><span class="wrap">{{ v }}</span></td></tr>{% endfor %}</table>
+</section>
+<section class="card">
+  <h2>Data</h2>
+  <table class="data">{% for k, v in counts.items() %}<tr><td class="muted">{{ k }}</td><td class="num">{{ "{:,}".format(v) }}</td></tr>{% endfor %}</table>
+</section>
+</div>
+
+<section class="card flush" id="ailog">
+  <div class="cardhead" style="padding:18px 20px 0">
+    <div><h2>Claude request log</h2>
+      <p class="muted small">Every request this app sends to Claude, with the full prompt and the reply. Nothing is sent
+        unless you use a Claude feature. The newest {{ keep }} are kept, on this computer only.</p></div>
+    {% if log_stats.count %}<form method="post" action="/admin/ai/clear" onsubmit="return confirm('Delete the whole Claude request log?')">
+      <button class="btn small ghost">Clear log</button></form>{% endif %}
+  </div>
+  <div class="chips" style="padding:0 20px 10px">
+    <a class="chip {{ 'need' if not feature }}" href="/admin#ailog">All</a>
+    {% for key, label in features.items() %}<a class="chip {{ 'need' if feature == key }}" href="/admin?feature={{ key }}#ailog">{{ label }}</a>{% endfor %}
+  </div>
+  <table class="data">
+    <thead><tr><th>When</th><th>Feature</th><th>Model</th><th class="num">Tokens in</th><th class="num">Cached</th><th class="num">Tokens out</th><th class="num">Time</th><th>Result</th></tr></thead>
+    <tbody>{% for e in log %}
+      <tr><td><a href="/admin/ai/{{ e.id }}">{{ e.created_at|localtime }}</a></td><td>{{ e.label }}</td><td class="muted">{{ e.model }}</td>
+        <td class="num">{{ "{:,}".format(e.tokens.input) }}</td><td class="num muted">{{ "{:,}".format(e.tokens.cached) }}</td>
+        <td class="num">{{ "{:,}".format(e.tokens.output) }}</td>
+        <td class="num muted">{% if e.duration_ms %}{{ "%.1f"|format(e.duration_ms / 1000) }}s{% endif %}</td>
+        <td>{% if e.error %}<span class="tag warn">error</span>{% elif e.stop_reason and e.stop_reason != 'end_turn' %}<span class="tag warn">{{ e.stop_reason }}</span>{% else %}<span class="tag">ok</span>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="8" class="muted">No requests logged yet. Use Ask Claude, Categorize with Claude, or Generate plan and they'll show up here.</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endblock %}

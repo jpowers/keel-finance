@@ -19,7 +19,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse,
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import ai, analytics, auth, categorize, chat, config, crypto, db, ingest, insights, networth, retire, savings, sync
+from . import ai, ailog, analytics, auth, categorize, chat, config, crypto, db, ingest, insights, networth, retire, savings, sync
 from .importers import SUPPORTED
 
 HERE = Path(__file__).parent
@@ -911,3 +911,46 @@ def chat_context(thread_id: int, conn: sqlite3.Connection = Depends(get_conn)):
         return HTMLResponse("Not found", status_code=404)
     return _context_page(json.loads(t["system"]), f"Context this chat was started with ({t['created_at']} UTC):")
 
+
+# ---------------------------------------------------------------------- admin
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin_page(request: Request, feature: str = "", conn: sqlite3.Connection = Depends(get_conn)):
+    path = config.db_path()
+    info = {
+        "Database": str(path),
+        "Database size": f"{path.stat().st_size / 1e6:,.1f} MB" if path.exists() else "—",
+        "Settings files loaded": ", ".join(str(p) for p in config.LOADED_ENV_FILES) or "None",
+        "Claude features": "On" if config.ai_enabled() else "Off (KEEL_DISABLE_AI)",
+        "Claude model": config.CLAUDE_MODEL,
+        "API key": "Set (ANTHROPIC_API_KEY)" if os.environ.get("ANTHROPIC_API_KEY") else "Not in environment",
+        "Phone passcode": "Set" if os.environ.get("KEEL_PASSCODE") else "Not set",
+    }
+    counts = {name: conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for name, table in (
+        ("Accounts", "accounts"), ("Transactions", "transactions"), ("Imports", "imports"),
+        ("Chats", "chat_threads"), ("Savings plans", "ai_reports"))}
+    log = [e for e in ailog.entries(conn, 300) if not feature or e["feature"] == feature][:100]
+    return render(request, "admin.html", info=info, counts=counts, log=log, log_stats=ailog.stats(conn),
+                  features=ailog.FEATURES, feature=feature, keep=ailog.MAX_ENTRIES)
+
+
+@app.get("/admin/ai/{log_id}", response_class=HTMLResponse)
+def admin_ai_entry(request: Request, log_id: int, conn: sqlite3.Connection = Depends(get_conn)):
+    entry = ailog.detail(conn, log_id)
+    if entry is None:
+        return redirect("/admin", "That log entry is gone (only the newest ones are kept).", error=True)
+    return render(request, "admin_ai.html", e=entry)
+
+
+@app.get("/admin/ai/{log_id}/raw")
+def admin_ai_raw(log_id: int, conn: sqlite3.Connection = Depends(get_conn)):
+    entry = ailog.detail(conn, log_id)
+    if entry is None:
+        return PlainTextResponse("Not found", status_code=404)
+    return PlainTextResponse(entry["raw"], media_type="application/json")
+
+
+@app.post("/admin/ai/clear")
+def admin_ai_clear(conn: sqlite3.Connection = Depends(get_conn)):
+    ailog.clear(conn)
+    return redirect("/admin#ailog", "Claude request log cleared.")
