@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import functools
+import hashlib
 import json
 import os
 import subprocess
@@ -112,6 +114,19 @@ def _inbox_waiting() -> int:
 
 
 templates.env.globals["inbox_waiting"] = _inbox_waiting
+
+
+@functools.lru_cache(maxsize=None)
+def _static_url(path: str) -> str:
+    """/static/<path>?v=<content hash>: a changed file gets a new URL, so browsers never keep a stale copy."""
+    try:
+        digest = hashlib.sha256((HERE / "static" / path).read_bytes()).hexdigest()[:10]
+    except OSError:
+        return f"/static/{path}"
+    return f"/static/{path}?v={digest}"
+
+
+templates.env.globals["static"] = _static_url
 
 
 def get_conn() -> Iterator[sqlite3.Connection]:

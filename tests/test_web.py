@@ -53,3 +53,15 @@ def test_browser_libraries_are_served_locally(conn):
     for name in ("htmx.min.js", "chart.umd.min.js", "marked.min.js", "purify.min.js"):
         r = c.get(f"/static/vendor/{name}")
         assert r.status_code == 200 and len(r.content) > 10_000
+
+
+def test_static_urls_change_when_files_change(conn):
+    """Stylesheets and scripts carry a content hash, so browsers don't keep an old copy after an upgrade."""
+    import re
+    from fastapi.testclient import TestClient
+    from keel_finance.web import app
+
+    page = TestClient(app).get("/").text
+    css = re.search(r'href="(/static/style\.css\?v=[0-9a-f]{10})"', page)
+    assert css and re.search(r'src="/static/vendor/htmx\.min\.js\?v=[0-9a-f]{10}"', page)
+    assert TestClient(app).get(css.group(1)).status_code == 200

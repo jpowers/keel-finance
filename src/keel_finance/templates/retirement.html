@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Retirement · Keel{% endblock %}
-{% block head %}<script src="/static/vendor/chart.umd.min.js"></script>{% endblock %}
+{% block head %}<script src="{{ static('vendor/chart.umd.min.js') }}"></script>{% endblock %}
 {% macro slider(key, label, min, max, step, unit='', fmt='') %}
 <label class="field"><span class="flabel">{{ label }} <output data-out="{{ key }}"></output></span>
   <input type="range" data-key="{{ key }}" min="{{ min }}" max="{{ max }}" step="{{ step }}" data-unit="{{ unit }}" data-fmt="{{ fmt }}"></label>
@@ -93,5 +93,5 @@
 </div>
 
 <script type="application/json" id="plan-data">{{ data|tojson }}</script>
-<script src="/static/retire.js"></script>
+<script src="{{ static('retire.js') }}"></script>
 {% endblock %}
