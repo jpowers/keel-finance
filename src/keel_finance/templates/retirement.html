@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Retirement · Keel{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>{% endblock %}
+{% macro slider(key, label, min, max, step, unit='', fmt='') %}
+<label class="field"><span class="flabel">{{ label }} <output data-out="{{ key }}"></output></span>
+  <input type="range" data-key="{{ key }}" min="{{ min }}" max="{{ max }}" step="{{ step }}" data-unit="{{ unit }}" data-fmt="{{ fmt }}"></label>
+{% endmacro %}
+{% macro number(key, label, step=1000, hint='') %}
+<label class="field"><span class="flabel">{{ label }}</span>
+  <input type="number" data-key="{{ key }}" step="{{ step }}" inputmode="decimal">{% if hint %}<span class="muted small">{{ hint }}</span>{% endif %}</label>
+{% endmacro %}
+{% block content %}
+<div class="pagehead">
+  <div><h1>Retirement</h1>
+    <p class="muted">When can you stop working, and how much can you spend? Uses today's balances and your actual spending. <span id="saved" class="small"></span></p></div>
+</div>
+
+<section class="tiles">
+  <div class="tile"><span class="label">Chance the money lasts</span><span class="big" id="t-success">—</span><span class="sub" id="t-success-sub"></span></div>
+  <div class="tile"><span class="label">Spending you could afford</span><span class="big" id="t-can">—</span><span class="sub" id="t-can-sub"></span></div>
+  <div class="tile"><span class="label">At retirement</span><span class="big" id="t-at">—</span><span class="sub" id="t-at-sub"></span></div>
+  <div class="tile"><span class="label">Left at the end</span><span class="big" id="t-end">—</span><span class="sub" id="t-end-sub"></span></div>
+</section>
+<div id="notes" class="notes"></div>
+
+<div class="grid2 plan">
+<section class="card inputs">
+  <h2>You</h2>
+  <label class="field"><span class="flabel">Born (month)</span><input type="month" data-key="birth"></label>
+  {{ slider('retire_age', 'Retire at age', 53, 70, 1) }}
+  {{ slider('end_age', 'Plan to age', 85, 100, 1) }}
+
+  <h2>Spending <span class="muted small">per year, today's dollars</span></h2>
+  {{ slider('spending', 'Everyday spending', 10000, 400000, 1000, fmt='money') }}
+  <p class="muted small">From your data: {{ baseline.baseline_annual|money }}/yr over {{ baseline.months }} months ({{ baseline.first }} to {{ baseline.last }}),
+    not counting home projects. Includes housing costs such as a mortgage and property tax. <a href="#" id="reset-spending">Reset to my data</a></p>
+  {{ slider('one_offs', 'Home projects & big one-offs', 0, 200000, 1000, fmt='money') }}
+  <p class="muted small">Recently {{ baseline.one_offs_annual|money }}/yr{% if baseline.home_annual %}, nearly all home work{% endif %}. Set what you expect going forward.</p>
+  {{ slider('retire_spend_change', 'Change once retired', -40, 40, 5, unit='%') }}
+  {{ number('health_pre65', 'Health insurance before 65', 1000, 'Added from retirement until Medicare at 65.') }}
+  {{ number('mortgage', 'Mortgage payment in spending', 1000, 'Yearly. Fixed, so it shrinks with inflation, and ends at payoff.') }}
+  {{ number('mortgage_end', 'Mortgage payoff year', 1, 'Blank = keep paying through the plan.') }}
+
+  <h2>Income</h2>
+  {{ number('work_income', 'Work income until retirement', 5000, 'Yearly, before tax. Starts from the income in your data, which is usually after tax, so adjust it.') }}
+  {{ number('ss_at_67', 'Social Security at 67', 50, 'Monthly, today’s dollars. From your statement at ssa.gov; the 2026 maximum is about $4,100.') }}
+  {{ slider('ss_claim_age', 'Claim Social Security at', 62, 70, 1) }}
+
+  <details class="assumptions"><summary>Assumptions</summary>
+    {{ slider('stock_pct', 'Stocks', 0, 100, 5, unit='%') }}
+    {{ number('stock_real', 'Stock return above inflation (%)', 0.1) }}
+    {{ number('stock_vol', 'Stock volatility (%)', 0.5) }}
+    {{ number('bond_real', 'Bond return above inflation (%)', 0.1) }}
+    {{ number('bond_vol', 'Bond volatility (%)', 0.5) }}
+    {{ number('inflation', 'Inflation (%)', 0.1, 'Only used to shrink the fixed mortgage payment.') }}
+    {{ number('state_tax', 'State income tax (%)', 0.1) }}
+    {{ number('gain_share', 'Taxable withdrawals that are gains (%)', 5) }}
+    {{ slider('success_target', 'Confidence target', 50, 99, 1, unit='%') }}
+  </details>
+</section>
+
+<div>
+<section class="card">
+  <h2>Projected balance <span class="muted">· today's dollars</span></h2>
+  <div class="legend"><span><i class="sw s1 line"></i>Typical</span><span><i class="sw s2 line dash"></i>Bad luck (1 in 10)</span><span><i class="sw s1 line dot"></i>Good luck (1 in 10)</span></div>
+  <div class="chartbox"><canvas id="proj" role="img" aria-label="Projected savings by age"></canvas></div>
+  <details class="tableview"><summary>Show as table</summary>
+    <table class="data"><thead><tr><th>Age</th><th class="num">Bad luck</th><th class="num">Typical</th><th class="num">Good luck</th></tr></thead><tbody id="table-body"></tbody></table>
+  </details>
+</section>
+
+<section class="card">
+  <h2>When to retire</h2>
+  <p class="muted small">Each row is the same plan with a different retirement age. Click one to try it.</p>
+  <table class="data agetable"><thead><tr><th>Retire at</th><th class="num">Money lasts</th><th class="num">Affordable spending</th></tr></thead><tbody id="ages"></tbody></table>
+</section>
+
+<section class="card">
+  <h2>Starting point</h2>
+  <table class="data">
+    <tbody>
+      <tr><td>Cash</td><td class="num">{{ balances.cash|money }}</td></tr>
+      <tr><td>Taxable investments <span class="muted small">incl. crypto</span></td><td class="num">{{ balances.taxable|money }}</td></tr>
+      <tr><td>Pre-tax retirement <span class="muted small">taxed when withdrawn; required withdrawals from 75</span></td><td class="num">{{ balances.pre_tax|money }}</td></tr>
+      <tr><td>Roth / HSA <span class="muted small">tax-free</span></td><td class="num">{{ balances.roth|money }}</td></tr>
+    </tbody>
+  </table>
+  <p class="muted small">From your latest balances (<a href="/networth">Net worth</a>). Property isn't counted as money to live on, and mortgage payments are already part of spending.
+    Withdrawals come from cash, then taxable, then pre-tax, then Roth. Taxes are a simplified estimate (2026 single-filer federal brackets, a flat state rate,
+    self-employment tax on work income). This is a planning estimate, not financial advice.</p>
+</section>
+</div>
+</div>
+
+<script type="application/json" id="plan-data">{{ data|tojson }}</script>
+<script src="/static/retire.js"></script>
+{% endblock %}

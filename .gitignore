@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+*.db
+# Real statements should never be committed. Keep them outside the repo or in private/.
+private/
+*.ofx
+*.qfx
+*.qbo
+!sample_data/*.qfx
+
+# Statement inbox (your real financial files)
+inbox/
+.DS_Store

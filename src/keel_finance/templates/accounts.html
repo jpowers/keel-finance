@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="pagehead"><div><h1>Accounts</h1></div>
+  <details class="inline"><summary class="btn">Add account</summary><div class="pop">
+    <form method="post" action="/accounts/new" class="stack">
+      <input name="name" placeholder="Name, e.g. Chase Sapphire" required>
+      <select name="type">{% for k, v in types %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+      <input name="institution" placeholder="Institution (optional)">
+      <button class="btn small">Add</button>
+      <span class="muted small">Creates a matching folder in your import inbox.</span>
+    </form></div></details>
+</div>
+<section class="card flush">
+<table class="data">
+  <thead><tr><th>Account</th><th>Type</th><th>Transactions</th><th class="num">Balance</th><th></th></tr></thead>
+  <tbody>{% for a in accounts %}{% set b = balances.get(a.id) %}
+  <tr>
+    <td><b>{{ a.name }}</b>{% if a.id in synced %} <span class="tag">bank sync</span>{% endif %}{% if a.institution %}<div class="muted small">{{ a.institution }}</div>{% endif %}</td>
+    <td>{{ account_types[a.type] }}</td>
+    <td>{{ a.n }}{% if a.first %} <span class="muted small">· {{ a.first }} → {{ a.last }}</span>{% endif %}
+      {% if a.type == 'investment' %}<div class="muted small">{% if returns.get(a.id) %}Dividends &amp; interest, last 12 months: <b>{{ returns[a.id]|cents }}</b> · {% endif %}not counted as spending or income</div>{% endif %}</td>
+    <td class="num">{% if b and b.balance is not none %}{{ b.balance|cents }}<div class="muted small">as of {{ b.as_of }}</div>{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td class="nowrap">
+      <details class="inline"><summary>Edit</summary><div class="pop">
+        <form method="post" action="/accounts/{{ a.id }}" class="stack">
+          <input name="name" value="{{ a.name }}" required>
+          <select name="type" onchange="this.form.querySelector('.taxsel').hidden = this.value !== 'investment'">{% for k, v in types %}<option value="{{ k }}" {{ 'selected' if k == a.type }}>{{ v }}</option>{% endfor %}</select>
+          <select name="tax_treatment" class="taxsel" aria-label="Tax treatment" {{ 'hidden' if a.type != 'investment' }}>{% for k, v in tax_treatments %}<option value="{{ k }}" {{ 'selected' if k == a.tax_treatment }}>{{ v }}</option>{% endfor %}</select>
+          <input name="institution" value="{{ a.institution or '' }}" placeholder="Institution">
+          <input type="hidden" name="nw_form" value="1">
+          <label class="check small"><input type="checkbox" name="in_net_worth" value="1" {{ 'checked' if a.in_net_worth }}> Count in net worth</label>
+          <button class="btn small">Save</button>
+        </form>
+        <form method="post" action="/accounts/{{ a.id }}/delete" onsubmit="return confirm('Delete {{ a.name }} and all {{ a.n }} of its transactions?')"><button class="link danger">Delete account</button></form>
+      </div></details>
+    </td>
+  </tr>{% else %}<tr><td colspan="5" class="muted">No accounts yet.</td></tr>{% endfor %}</tbody>
+</table>
+</section>
+
+<section class="card" id="sync">
+  <h2>Bank sync <span class="muted">· SimpleFIN</span></h2>
+  {% if not sync %}
+  <p class="muted">Pull new transactions from your banks and cards automatically instead of downloading statements.
+    SimpleFIN Bridge (about $15/year) connects to your banks read-only; this app checks it every few hours while running.
+    Banks it doesn't cover can keep using statement files.</p>
+  <ol class="howto">
+    <li>Sign up at <a href="https://www.simplefin.org/" target="_blank" rel="noopener">SimpleFIN Bridge</a> and connect your bank and card logins there.</li>
+    <li>In SimpleFIN Bridge, create a setup token for a new app and copy it.</li>
+    <li>Paste it here. It works once; the app swaps it for a read-only access key kept in your local database.</li>
+  </ol>
+  <form method="post" action="/sync/connect" class="row">
+    <input name="token" placeholder="Paste setup token" autocomplete="off" spellcheck="false" style="flex:1;min-width:0">
+    <button class="btn">Connect</button>
+  </form>
+  {% else %}
+  <div class="row between">
+    <div>
+      {% if sync.last_sync_at %}Last synced <b>{{ sync.last_sync_at|localtime }}</b>{% else %}Not synced yet{% endif %}
+      <div class="muted small">Checks every {{ '%g'|format(sync.hours) }} hours while the app is running{% if sync.next_sync %} · next around {{ sync.next_sync|localtime }}{% endif %}.
+        SimpleFIN refreshes from banks about once a day.</div>
+    </div>
+    <div class="row">
+      <form method="post" action="/sync/run"><button class="btn">Sync now</button></form>
+      <form method="post" action="/sync/disconnect" onsubmit="return confirm('Disconnect bank sync? Synced transactions stay.')"><button class="link danger">Disconnect</button></form>
+    </div>
+  </div>
+  {% if sync.last_error %}<div class="flash err">Last sync failed: {{ sync.last_error }}</div>{% endif %}
+  {% for w in sync.warnings %}<div class="flash err">SimpleFIN: {{ w }}</div>{% endfor %}
+  <table class="data">
+    <thead><tr><th>Bank account</th><th class="num">Balance</th><th>Imports into</th></tr></thead>
+    <tbody>{% for r in sync.accounts %}
+    <tr class="{{ 'muted' if r.ignored }}">
+      <td><b>{{ r.name }}</b>{% if r.institution %}<div class="muted small">{{ r.institution }}</div>{% endif %}</td>
+      <td class="num">{{ r.balance|cents }}{% if r.balance_date %}<div class="muted small">as of {{ r.balance_date }}</div>{% endif %}</td>
+      <td>
+        {% if r.account_id %}
+          {{ r.account_name }}
+          <form method="post" action="/sync/unlink" class="inline"><input type="hidden" name="remote_key" value="{{ r.remote_key }}"><button class="link">Unlink</button></form>
+        {% else %}
+        <form method="post" action="/sync/link" class="row linkform">
+          <input type="hidden" name="remote_key" value="{{ r.remote_key }}">
+          <select name="account" onchange="this.form.querySelector('.newacct').hidden = this.value !== 'new'">
+            {% if not r.ignored %}<option value="">Choose…</option>{% endif %}
+            {% for a in accounts %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}
+            <option value="new">New account…</option>
+            <option value="ignore" {{ 'selected' if r.ignored }}>Don't import</option>
+          </select>
+          <span class="newacct row" hidden>
+            <input name="new_name" value="{{ r.name }}" aria-label="New account name">
+            {% set g = guess_type(r.name) %}
+            <select name="new_type" aria-label="Type">{% for k, v in types %}<option value="{{ k }}" {{ 'selected' if k == g }}>{{ v }}</option>{% endfor %}</select>
+          </span>
+          <button class="btn small">{{ 'Link' if not r.ignored else 'Save' }}</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>{% else %}<tr><td colspan="3" class="muted">No bank accounts yet. Connect them in SimpleFIN Bridge, then Sync now.</td></tr>{% endfor %}</tbody>
+  </table>
+  <p class="muted small">Linking an account that already has imported statements is fine: transactions you already have are matched by date and amount, not duplicated.
+    Pending charges show up marked <span class="tag">pending</span> and update when they post.</p>
+  {% endif %}
+</section>
+
+{% if holdings %}
+<section class="card">
+  <h2>Investment holdings <span class="muted">· {{ total_holdings|money }}</span></h2>
+  <table class="data">
+    <thead><tr><th>Symbol</th><th>Name</th><th>Account</th><th class="num">Qty</th><th class="num">Value</th><th class="num">% of total</th><th class="num">Gain/loss</th></tr></thead>
+    <tbody>{% for h in holdings %}<tr><td><b>{{ h.symbol or '—' }}</b></td><td>{{ h.name or '' }}</td><td>{{ h.account_name }}</td>
+      <td class="num">{{ '%.3f'|format(h.quantity) if h.quantity is not none else '' }}</td><td class="num">{{ h.value|money }}</td>
+      <td class="num">{{ '%.1f'|format((h.value or 0) / total_holdings * 100) }}%</td>
+      <td class="num {{ 'pos' if h.cost_basis and h.value > h.cost_basis }}">{% if h.cost_basis %}{{ (h.value - h.cost_basis)|money }}{% endif %}</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

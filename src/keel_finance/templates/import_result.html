@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% for r in results %}
+<section class="card">
+  <h2>{{ r.file }}{% if r.account %} <span class="muted">→ {{ r.account }}</span>{% endif %}</h2>
+  {% if r.error %}<div class="flash err">{{ r.error }}</div>
+  {% else %}{% set x = r.result %}
+    <p><b>{{ x.added }}</b> new transactions{% if x.skipped %}, {{ x.skipped }} already imported (skipped){% endif %}{% if x.matched %}, {{ x.matched }} already there from bank sync{% endif %}{% if x.holdings %}, {{ x.holdings }} holdings{% endif %}.
+    {% if x.uncategorized %}<a href="/transactions?category=__none__">{{ x.uncategorized }} need a category →</a>{% endif %}</p>
+    {% for w in x.warnings %}<p class="muted small">⚠ {{ w }}</p>{% endfor %}
+  {% endif %}
+</section>
+{% endfor %}
+<p><a class="btn" href="/">Go to dashboard</a> <a class="btn ghost" href="/import">Import more</a></p>
+{% endblock %}

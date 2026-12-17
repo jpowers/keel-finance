@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1c5cab">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Keel">
+  <link rel="apple-touch-icon" href="/static/icon-180.png">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/static/manifest.json">
+  <title>{% block title %}Keel{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/htmx.org@1.9.12/dist/htmx.min.js"></script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">Keel</a>
+    <nav>
+      {% set p = request.url.path %}
+      <a href="/" class="{{ 'on' if p == '/' }}">Dashboard</a>
+      <a href="/networth" class="{{ 'on' if p.startswith('/networth') }}">Net worth</a>
+      <a href="/retirement" class="{{ 'on' if p.startswith('/retirement') }}">Retirement</a>
+      <a href="/transactions" class="{{ 'on' if p.startswith('/transactions') }}">Transactions</a>
+      <a href="/insights" class="{{ 'on' if p.startswith('/insights') }}">Cut back</a>
+      <a href="/savings" class="{{ 'on' if p.startswith('/savings') }}">Savings</a>
+      {% if ai_enabled() %}<a href="/chat" class="{{ 'on' if p.startswith('/chat') }}">Ask Claude</a>{% endif %}
+      <a href="/accounts" class="{{ 'on' if p.startswith('/accounts') }}">Accounts</a>
+      <a href="/rules" class="{{ 'on' if p.startswith('/rules') }}">Rules</a>
+      {% set waiting = inbox_waiting() %}
+      <a href="/import" class="btn small {{ 'on' if p.startswith('/import') }}">Import{% if waiting %} <span class="badge" title="Files in your inbox need an account">{{ waiting }}</span>{% endif %}</a>
+    </nav>
+  </header>
+  {% set p = request.url.path %}
+  <nav class="tabbar" aria-label="Main">
+    <a href="/" class="{{ 'on' if p == '/' }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+    <a href="/transactions" class="{{ 'on' if p.startswith('/transactions') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Spending</a>
+    <a href="/skip" class="skiptab {{ 'on' if p == '/skip' }}"><span class="plus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Didn't buy</a>
+    <a href="/networth" class="{{ 'on' if p.startswith('/networth') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>Net worth</a>
+    <details class="more">
+      <summary class="{{ 'on' if p.split('/')[1] in ('retirement', 'insights', 'savings', 'chat', 'accounts', 'rules', 'import') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" style="stroke-width:4"/></svg>More</summary>
+      <div class="moremenu">
+        <a href="/retirement">Retirement</a><a href="/insights">Cut back</a><a href="/savings">Savings</a>
+        {% if ai_enabled() %}<a href="/chat">Ask Claude</a>{% endif %}
+        <a href="/accounts">Accounts</a><a href="/rules">Rules</a><a href="/import">Import</a>
+      </div>
+    </details>
+  </nav>
+  <main>
+    {% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
+    {% if error %}<div class="flash err">{{ error }}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <div id="toast" class="toast" hidden></div>
+  <script>
+    // Tapping outside an open menu or popover closes it.
+    document.addEventListener("click", e => {
+      document.querySelectorAll("details.more[open], details.inline[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; });
+    });
+    document.body.addEventListener("toast", e => {
+      const t = document.getElementById("toast");
+      t.textContent = e.detail.value; t.hidden = false;
+      clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, 4500);
+    });
+    // Disable buttons on long-running forms so they aren't double-submitted.
+    document.addEventListener("submit", e => {
+      const b = e.target.querySelector("[data-busy]");
+      if (b) { b.disabled = true; b.textContent = b.dataset.busy; }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="pagehead"><div><h1>Import statements</h1><p class="muted">Supported: {{ supported }}. Files are read in memory and never sent anywhere.</p></div></div>
+{% if startup %}
+<div class="flash">Imported {{ startup|length }} file(s) from your inbox at startup:
+  {% for r in startup %}<div class="small">{{ r.file }} → {{ r.account }}: {% if r.error %}<span class="danger">{{ r.error }}</span>{% else %}{{ r.result.added }} new{% if r.result.skipped %}, {{ r.result.skipped }} skipped{% endif %}{% endif %}</div>{% endfor %}
+</div>
+{% endif %}
+
+<section class="card">
+  <div class="cardhead">
+    <h2>Inbox folder</h2>
+    <div class="row" style="margin:0">
+      <form method="post" action="/inbox/open"><button class="btn ghost small">Open folder</button></form>
+      <form method="post" action="/inbox/scan"><button class="btn small" data-busy="Scanning…">Scan inbox</button></form>
+    </div>
+  </div>
+  <p><code>{{ inbox }}</code></p>
+  <p class="muted small">Drop statement files into an account's subfolder (e.g. <code>{{ folder_name(accounts[0].name) if accounts else 'Account Name' }}/</code>) and they're imported
+    when the app starts or when you click <b>Scan inbox</b>. Imported files move to <code>_imported/</code>; files that fail stay put.
+    Files placed directly in the inbox wait here for you to choose an account.</p>
+  {% if pending.loose %}
+  <h3>Waiting for an account</h3>
+  <table class="data">
+    {% for f in pending.loose %}
+    <tr><td><b>{{ f }}</b></td>
+      <td><form method="post" action="/inbox/import" class="row" style="margin:0; justify-content:flex-end">
+        <input type="hidden" name="filename" value="{{ f }}">
+        {% if accounts %}
+        <select name="account_id">{% for a in accounts %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select>
+        <button class="btn small">Import</button>
+        {% else %}<a href="/accounts">Add an account first</a>{% endif %}
+      </form></td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  {% if pending.orphan_folders %}
+  <p class="flash err small">These folders don't match any account, so their files aren't imported:
+    {% for d in pending.orphan_folders %}<code>{{ d }}/</code> {% endfor %}. Rename the folder to an account name, or <a href="/accounts">add the account</a>.</p>
+  {% endif %}
+</section>
+
+<div class="grid2 wide-left">
+<section class="card">
+  <h2>Upload</h2>
+  <form method="post" enctype="multipart/form-data" class="stack">
+    <label>Files <input type="file" name="files" multiple required accept=".csv,.tsv,.txt,.ofx,.qfx,.qbo"></label>
+    <label>Account
+      <select name="account_id" id="acct" onchange="document.getElementById('newacct').hidden = this.value !== 'new'">
+        {% for a in accounts %}<option value="{{ a.id }}">{{ a.name }} ({{ account_types[a.type] }})</option>{% endfor %}
+        <option value="new" {{ 'selected' if not accounts }}>+ New account…</option>
+      </select>
+    </label>
+    <fieldset id="newacct" {{ 'hidden' if accounts }}>
+      <label>Name <input name="new_name" placeholder="e.g. Chase Sapphire"></label>
+      <div class="row">
+        <label>Type <select name="new_type">{% for k, v in types %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+        <label>Institution <input name="new_institution" placeholder="optional"></label>
+      </div>
+    </fieldset>
+    <label>Purchases in this CSV are
+      <select name="sign_mode">
+        <option value="auto">Detect automatically</option>
+        <option value="as_is">Negative numbers (most banks)</option>
+        <option value="flip">Positive numbers (e.g. Amex, Discover)</option>
+      </select>
+      <span class="muted small">Only matters for CSVs with a single amount column. OFX/QFX files are always unambiguous.</span>
+    </label>
+    <button class="btn">Import</button>
+  </form>
+</section>
+<section class="card">
+  <h2>Where to find exports</h2>
+  <ul class="tips">
+    <li><b>Banks & cards:</b> Account activity → <em>Download</em> / <em>Export</em>. Prefer QFX/OFX (it includes balances); CSV works too.</li>
+    <li><b>Brokerages:</b> Positions page → <em>Download</em> (CSV) for holdings. History/activity CSV imports as transactions.</li>
+    <li>Re-importing overlapping date ranges is safe. Duplicates are skipped.</li>
+    <li>Tip: set your browser to save downloads straight into an account's inbox folder.</li>
+    <li>Banks and cards connected through <a href="/accounts#sync">bank sync</a> update on their own; files are for anything it doesn't cover or for older history.</li>
+  </ul>
+</section>
+</div>
+{% if recent %}
+<section class="card">
+  <h2>Recent imports</h2>
+  <table class="data"><thead><tr><th>When</th><th>Account</th><th>File</th><th class="num">Added</th><th class="num">Skipped</th><th></th></tr></thead>
+  <tbody>{% for r in recent %}<tr><td class="nowrap">{{ r.imported_at }}</td><td>{{ r.account_name }}</td><td>{{ r.filename }}</td>
+    <td class="num">{{ r.rows_added }}</td><td class="num">{{ r.rows_skipped }}</td>
+    <td><form method="post" action="/imports/{{ r.id }}/undo" onsubmit="return confirm('Remove the transactions added by this import?')"><button class="link">Undo</button></form></td></tr>{% endfor %}</tbody></table>
+</section>
+{% endif %}
+{% endblock %}

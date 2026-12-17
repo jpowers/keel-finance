@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Net worth · Keel{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>{% endblock %}
+{% macro delta(v, label) %}{% if v is not none %}<span class="delta {{ 'up' if v > 0 else 'down' if v < 0 }}">{{ '+' if v > 0 }}{{ v|money }}</span> {{ label }}{% endif %}{% endmacro %}
+{% macro value_form(ln) %}
+<details class="inline"><summary>{{ 'Update' if ln.value is not none else 'Add value' }}</summary><div class="pop">
+  <form method="post" action="/networth/value" class="stack">
+    <input type="hidden" name="account_id" value="{{ ln.id }}">
+    <label class="small">{{ 'Amount owed' if ln.type in ('credit_card', 'loan') else 'Current value' }}
+      <input name="amount" inputmode="decimal" placeholder="e.g. 425,000" required {% if ln.value is not none %}value="{{ '%.2f'|format(ln.value|abs) }}"{% endif %}></label>
+    <label class="small">As of <input type="date" name="as_of" value="{{ today }}" max="{{ today }}"></label>
+    <button class="btn small">Save</button>
+  </form></div></details>
+{% endmacro %}
+{% block content %}
+<div class="pagehead">
+  <div><h1>Net worth</h1><p class="muted">Everything you own minus everything you owe.</p></div>
+  <div class="row" style="margin:0">
+  <details class="inline"><summary class="btn ghost">Add crypto wallet</summary><div class="pop wide">
+    <form method="post" action="/crypto/wallets" class="stack">
+      <input name="name" placeholder="Name, e.g. Ledger" required>
+      <div class="row" style="margin:0"><input name="symbol" placeholder="Coin, e.g. BTC" style="width:110px" autocapitalize="characters">
+        <input name="quantity" inputmode="decimal" placeholder="How many, e.g. 0.5" style="flex:1;min-width:0"></div>
+      <button class="btn small">Add</button>
+      <span class="muted small">Enter coin amounts, not dollars; the app values them at current prices every hour. Add more coins after.</span>
+    </form></div></details>
+  <details class="inline"><summary class="btn">Add asset or debt</summary><div class="pop wide">
+    <form method="post" action="/networth/new" class="stack">
+      <input name="name" placeholder="Name, e.g. Home, Mortgage, 401(k)" required>
+      <select name="type" onchange="this.form.querySelector('.taxsel').hidden = this.value !== 'investment'">
+        {% for k, v in types %}<option value="{{ k }}" {{ 'selected' if k == 'property' }}>{{ v }}</option>{% endfor %}
+      </select>
+      <select name="tax_treatment" class="taxsel" hidden>{% for k, v in tax_treatments %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+      <input name="amount" inputmode="decimal" placeholder="Value (or amount owed)">
+      <button class="btn small">Add</button>
+      <span class="muted small">For things no statement or bank sync covers. Update the value now and then.</span>
+    </form></div></details>
+  </div>
+</div>
+
+{% set has_values = snap.lines | selectattr('value', 'ne', none) | list %}
+{% if not has_values %}
+<section class="card">
+  <h2>No balances yet</h2>
+  <p class="muted">Balances come from bank sync, OFX/QFX statements and holdings files. Files without a balance (most CSVs)
+    need one entered: use <b>Add value</b> below. Add your home, car, retirement accounts and loans with <b>Add asset or debt</b>.</p>
+</section>
+{% else %}
+<section class="tiles">
+  <div class="tile accent"><span class="label">Net worth</span><span class="big">{{ snap.net|money }}</span>
+    <span class="sub">{{ delta(change_30, 'last 30 days') }}{% if change_30 is none %}History builds as balances update{% endif %}</span>
+    {% if change_365 is not none %}<span class="sub">{{ delta(change_365, 'last 12 months') }}</span>{% endif %}</div>
+  <div class="tile"><span class="label">Assets</span><span class="big">{{ snap.assets|money }}</span></div>
+  <div class="tile"><span class="label">Debts</span><span class="big">{{ (-snap.debts)|money }}</span></div>
+</section>
+{% endif %}
+
+{% if snap.missing or snap.stale %}
+<div class="flash err">
+  {% if snap.missing %}<b>No value yet</b> for {{ snap.missing | map(attribute='name') | join(', ') }}, so {{ 'it isn’t' if snap.missing|length == 1 else 'they aren’t' }} counted.{% endif %}
+  {% if snap.stale %}<b>May be out of date:</b> {{ snap.stale | map(attribute='name') | join(', ') }}.{% endif %}
+  Use <b>Update</b> below{% if not snap.missing %} or sync/import again{% endif %}.
+</div>
+{% endif %}
+
+{% if points|length > 1 %}
+<section class="card">
+  <div class="cardhead"><h2>Over time</h2>
+    <form class="seg">{% for k in ['3m', '1y', 'all'] %}<button name="range" value="{{ k }}" class="{{ 'on' if range == k }}">{{ k }}</button>{% endfor %}</form></div>
+  <div class="chartbox"><canvas id="nw" role="img" aria-label="Net worth over time"></canvas></div>
+  <p class="muted small">Built from recorded balances. Between updates an account keeps its last value; before its first recorded value, that first value is used.</p>
+  <details class="tableview"><summary>Show as table</summary>
+    <table class="data"><thead><tr><th>Date</th><th class="num">Assets</th><th class="num">Debts</th><th class="num">Net worth</th></tr></thead>
+    <tbody>{% for p in points|reverse %}<tr><td>{{ p.date }}</td><td class="num">{{ p.assets|money }}</td><td class="num">{{ (-p.debts)|money }}</td><td class="num">{{ p.net|money }}</td></tr>{% endfor %}</tbody></table>
+  </details>
+</section>
+{% endif %}
+
+{% if wallets %}
+<section class="card" id="crypto">
+  <div class="cardhead"><h2>Crypto <span class="muted">· {{ wallets | sum(attribute='value') | money }}</span></h2>
+    <form method="post" action="/crypto/refresh"><button class="link">Refresh prices</button></form></div>
+  <p class="muted small">{% if prices.refreshed_at %}Prices from Coinbase as of {{ prices.refreshed_at|localtime }}, updated hourly while the app runs.{% endif %}
+    The app downloads Coinbase's full price list, so it never reveals which coins you hold.</p>
+  {% if prices.error %}<div class="flash err">{{ prices.error }}</div>{% endif %}
+  {% for w in wallets %}
+  <table class="data">
+    <thead><tr><th>{{ w.name }}</th><th class="num">Quantity</th><th class="num">Price</th><th class="num">Value</th><th></th></tr></thead>
+    <tbody>{% for c in w.coins %}<tr>
+      <td><b>{{ c.symbol }}</b></td>
+      <td class="num">{{ '{:,.8f}'.format(c.quantity).rstrip('0').rstrip('.') }}</td>
+      <td class="num">{{ c.price|cents if c.price is not none else '—' }}</td>
+      <td class="num">{{ c.value|money if c.value is not none else '—' }}</td>
+      <td class="nowrap"><details class="inline"><summary>Edit</summary><div class="pop">
+        <form method="post" action="/crypto/coin" class="stack">
+          <input type="hidden" name="account_id" value="{{ w.id }}"><input type="hidden" name="symbol" value="{{ c.symbol }}">
+          <label class="small">How many {{ c.symbol }}<input name="quantity" inputmode="decimal" value="{{ c.quantity }}" required></label>
+          <button class="btn small">Save</button>
+          <span class="muted small">Set to 0 to remove.</span>
+        </form></div></details></td>
+    </tr>{% endfor %}
+    <tr><td colspan="5">
+      <form method="post" action="/crypto/coin" class="row" style="margin:0">
+        <input type="hidden" name="account_id" value="{{ w.id }}">
+        <input name="symbol" placeholder="Coin, e.g. ETH" style="width:120px" required>
+        <input name="quantity" inputmode="decimal" placeholder="How many" style="width:140px" required>
+        <button class="btn small">Add coin</button>
+      </form></td></tr>
+    </tbody>
+  </table>
+  {% endfor %}
+</section>
+{% endif %}
+
+<div class="grid2 wide-left">
+<section class="card flush">
+  <table class="data">
+    <thead><tr><th>Account</th><th>As of</th><th class="num">Value</th><th></th></tr></thead>
+    <tbody>
+    {% for key, label, is_debt in groups %}{% set lines = snap.lines | selectattr('group', 'eq', key) | list %}{% if lines %}
+      <tr class="nwgroup"><td colspan="2">{{ label }}</td><td class="num">{{ snap.by_group.get(key, 0)|money }}</td><td></td></tr>
+      {% for ln in lines %}
+      <tr class="{{ 'muted' if not ln.included }}">
+        <td>{{ ln.name }}{% if ln.tax_treatment and ln.tax_treatment != 'taxable' %} <span class="tag">{{ {'pre_tax': 'pre-tax', 'roth': 'Roth', 'hsa': 'HSA'}[ln.tax_treatment] }}</span>{% endif %}
+          {% if not ln.included %} <span class="tag">not counted</span>{% endif %}
+          {% if ln.institution %}<div class="muted small">{{ ln.institution }}</div>{% endif %}</td>
+        <td class="small nowrap">{% if ln.as_of %}{{ ln.as_of[:10] }}{% if ln.stale %} <span class="tag warn">old</span>{% endif %}
+          <div class="muted">{{ {'sync': 'bank sync', 'statement': 'statement', 'holdings': 'holdings file', 'manual': 'entered by you', 'prices': 'live prices'}.get(ln.source, '') }}</div>{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td class="num">{% if ln.value is not none %}{{ ln.value|money }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td class="nowrap">{% if ln.source == 'prices' %}<a href="#crypto">Coins</a>{% else %}{{ value_form(ln) }}{% endif %}</td>
+      </tr>{% endfor %}
+    {% endif %}{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>Breakdown</h2>
+  {% set maxg = (snap.by_group.values() | map('abs') | max) if snap.by_group else 1 %}
+  <ul class="bars">
+    {% for key, label, is_debt in groups %}{% if key in snap.by_group %}{% set v = snap.by_group[key] %}
+    <li><div><span class="name">{{ label }}</span>
+      <span class="track"><span class="fill {{ 'debt' if v < 0 }}" style="width: {{ ((v|abs) / (maxg or 1) * 100)|round(1) }}%"></span></span>
+      <span class="val">{{ v|money }}</span></div></li>
+    {% endif %}{% endfor %}
+  </ul>
+  <p class="muted small">Retirement means investment accounts marked pre-tax, Roth or HSA (set on the Accounts page). Credit cards and loans count as debt.
+    To leave an account out, edit it on the Accounts page.</p>
+</section>
+</div>
+
+{% if points|length > 1 %}
+<script>
+(() => {
+  const d = {{ chart|safe }};
+  const css = getComputedStyle(document.documentElement);
+  const v = n => css.getPropertyValue(n).trim();
+  const fmt = x => (x < 0 ? "-$" : "$") + Math.abs(Math.round(x)).toLocaleString();
+  const short = x => { const a = Math.abs(x), s = x < 0 ? "-$" : "$";
+    return a >= 1e6 ? s + (a / 1e6).toFixed(a >= 1e8 ? 0 : 1) + "M" : a >= 1000 ? s + Math.round(a / 1000) + "k" : s + Math.round(a); };
+  new Chart(document.getElementById("nw"), {
+    type: "line",
+    data: {labels: d.dates, datasets: [{label: "Net worth", data: d.net, borderColor: v("--series-1"), borderWidth: 2,
+      backgroundColor: v("--series-1-soft"), fill: {target: "origin"}, pointRadius: 0, pointHoverRadius: 5,
+      pointHoverBorderColor: v("--surface"), pointHoverBorderWidth: 2, pointHoverBackgroundColor: v("--series-1"), tension: 0}]},
+    options: {
+      maintainAspectRatio: false, interaction: {mode: "index", intersect: false},
+      plugins: {legend: {display: false}, tooltip: {displayColors: false, callbacks: {
+        title: items => new Date(items[0].label + "T12:00").toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}),
+        label: c => "Net worth: " + fmt(c.raw)}}},
+      scales: {
+        x: {grid: {display: false}, border: {color: v("--line")},
+            ticks: {color: v("--muted"), maxTicksLimit: 7, maxRotation: 0,
+                    callback: function (val) { return new Date(this.getLabelForValue(val) + "T12:00").toLocaleDateString(undefined, d.dates.length > 400 ? {month: "short", year: "numeric"} : {month: "short", day: "numeric"}); }}},
+        y: {grid: {color: v("--grid")}, border: {display: false}, grace: "5%", ticks: {color: v("--muted"), maxTicksLimit: 6, callback: short}},
+      },
+    },
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

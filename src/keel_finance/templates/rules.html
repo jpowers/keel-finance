@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="pagehead"><div><h1>Categorization rules</h1>
+  <p class="muted">Priority: your manual choice → remembered merchants → your rules → built-in rules → Claude (on request).</p></div>
+  <form method="post" action="/recategorize"><button class="btn ghost">Re-run rules on all transactions</button></form></div>
+
+<div class="grid2">
+<section class="card">
+  <h2>Your rules</h2>
+  <form method="post" action="/rules" class="row">
+    <input name="pattern" placeholder="Text in description, e.g. GYM" required>
+    <select name="category">{% for c in categories %}<option>{{ c.name }}</option>{% endfor %}</select>
+    <button class="btn small">Add</button>
+  </form>
+  <p class="muted small">Matches whole words in the raw description, case-insensitively. Your rules beat built-in ones.</p>
+  <table class="data">{% for r in user_rules %}<tr><td><code>{{ r.pattern }}</code></td><td>{{ r.category }}</td>
+    <td><form method="post" action="/rules/{{ r.id }}/delete"><button class="link danger">Delete</button></form></td></tr>
+    {% else %}<tr><td class="muted">None yet.</td></tr>{% endfor %}</table>
+</section>
+
+<section class="card" id="categories">
+  <h2>Categories</h2>
+  <p class="muted small">"Need" categories are treated as essential in savings analysis; the rest are wants.</p>
+  <div class="chips">{% for c in categories %}
+    <form method="post" action="/categories/{{ c.name|urlencode }}/essential"><button class="chip {{ c.kind }} {{ 'need' if c.essential }}" title="Click to toggle need/want" {{ 'disabled' if c.kind != 'expense' }}>{{ c.name }}{% if c.essential %} · need{% endif %}</button></form>
+  {% endfor %}</div>
+  <form method="post" action="/categories" class="row">
+    <input name="name" placeholder="New category" required>
+    <select name="kind"><option value="expense">Expense</option><option value="income">Income</option><option value="transfer">Transfer</option><option value="investment">Investment</option></select>
+    <label class="check"><input type="checkbox" name="essential" value="1"> need</label>
+    <button class="btn small">Add</button>
+  </form>
+</section>
+</div>
+
+<section class="card">
+  <h2>Remembered merchants <span class="muted">· {{ memory|length }}</span></h2>
+  <p class="muted small">Learned from your corrections and from Claude. Forget one to let rules decide again.</p>
+  <table class="data"><thead><tr><th>Merchant</th><th>Category</th><th>Source</th><th class="num">Txns</th><th></th></tr></thead>
+  <tbody>{% for m in memory %}<tr><td>{{ m.merchant }}</td><td>{{ m.category }}</td><td>{{ 'you' if m.source == 'manual' else 'Claude' }}</td><td class="num">{{ m.n }}</td>
+    <td><form method="post" action="/merchants/forget"><input type="hidden" name="merchant" value="{{ m.merchant }}"><button class="link">Forget</button></form></td></tr>
+  {% else %}<tr><td colspan="5" class="muted">Nothing yet. Change a transaction's category and it shows up here.</td></tr>{% endfor %}</tbody></table>
+</section>
+
+<details class="card"><summary><b>Built-in rules ({{ default_rules|length }})</b></summary>
+  <table class="data">{% for r in default_rules %}<tr><td><code>{{ r.pattern }}</code></td><td>{{ r.category }}</td>
+    <td><form method="post" action="/rules/{{ r.id }}/delete"><button class="link danger">Delete</button></form></td></tr>{% endfor %}</table>
+</details>
+{% endblock %}

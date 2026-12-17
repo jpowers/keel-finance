@@ -1,0 +1,48 @@
+{# "Didn't buy it": log money you decided not to spend; it adds up to invest. Needs `skip` (summary) and `skip_presets`. #}
+<section class="card skipcard" id="skip">
+  <div class="cardhead"><h2>Didn't buy it?</h2>
+    {% if skip.count %}<span class="muted small">{{ skip.week|cents }} this week · {{ skip.month|cents }} this month</span>{% endif %}</div>
+  <p class="muted small">Log what you passed on. It adds up to invest{% if skip.account %} in {{ skip.account }}{% endif %}.</p>
+  {% if skip_presets %}
+  <div class="skipchips">
+    {% for p in skip_presets %}
+    <form method="post" action="/skip">
+      <input type="hidden" name="amount" value="{{ p.amount }}"><input type="hidden" name="note" value="{{ p.note }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <button class="chip" title="{{ p.hint }}">{{ p.note }} <b>{{ ('$%d'|format(p.amount)) if p.amount == p.amount|round else p.amount|cents }}</b></button>
+    </form>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <details class="skipother"><summary class="link">Something else…</summary>
+    <form method="post" action="/skip" class="row skipform">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <label>What <input name="note" placeholder="New jacket" required></label>
+      <label>Amount <input name="amount" inputmode="decimal" placeholder="85" required size="8"></label>
+      <label>When <input type="date" name="when" value="{{ today_iso }}" max="{{ today_iso }}"></label>
+      <button class="btn small">Log it</button>
+    </form>
+  </details>
+
+  {% if skip.count %}
+  <dl class="stats skipstats">
+    <div><dt>Skipped so far</dt><dd>{{ skip.total|cents }}</dd></div>
+    <div><dt>Ready to invest</dt><dd class="{{ 'ready' if skip.ready > 0 }}">{{ skip.ready|cents }}</dd></div>
+    <div><dt>Could be worth at {{ skip.retire_age }}</dt><dd>{{ skip.future|money }}</dd></div>
+  </dl>
+  <p class="muted small">
+    {% if skip.ready > 0 %}Move <b>{{ skip.ready|cents }}</b>{% if skip.account %} into {{ skip.account }}{% endif %} whenever you like. Weekly works well.
+      When the deposit comes in through bank sync, it's matched automatically if the amount is exact.{% endif %}
+    {% if skip.yearly_pace %}At your recent pace that's about {{ skip.yearly_pace|money }} a year.{% endif %}
+    "Could be worth" assumes a {{ '%.1f'|format(skip.real_return * 100) }}% yearly return after inflation (your Retirement plan's mix), in today's dollars.
+  </p>
+  {% if show_recent %}
+  <ul class="skiplist">
+    {% for e in skip.recent %}
+    <li><span>{{ e.note or 'Skipped' }}</span><span class="muted small">{{ e.date }}</span><span class="amt">{{ e.amount|cents }}</span>
+      <form method="post" action="/savings/entries/{{ e.id }}/delete" class="inlineform"><input type="hidden" name="next" value="{{ next_url }}#skip"><button class="link danger small" title="Remove">Undo</button></form></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% endif %}
+</section>

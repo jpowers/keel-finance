@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="pagehead"><div><h1>Where to cut back</h1>
+  <p class="muted">{% if potential %}About <b>{{ potential|money }}/year</b> in opportunities found by local analysis.{% else %}Local analysis of your transactions.{% endif %}</p></div></div>
+
+{% if not has_data %}<p>Import some statements first.</p>{% else %}
+<section class="card" id="ai">
+  <div class="cardhead">
+    <h2>Claude's savings plan</h2>
+    {% if ai_enabled() %}
+    <form method="post" action="/insights/ai"><button class="btn" data-busy="Analyzing (30–90s)…">{{ 'Refresh plan' if report else 'Generate plan' }}</button></form>
+    {% endif %}
+  </div>
+  <p class="muted small">Sends monthly and category totals, top merchants, and recurring charges, but no account numbers or raw statements. <a href="/insights/ai/preview" target="_blank">Preview exactly what's sent</a>.</p>
+  {% if report %}
+    {% if report.stale_imports %}<div class="flash err">You've imported {{ report.stale_imports }} statement{{ 's' if report.stale_imports != 1 }} since this plan was made, so it doesn't reflect all your data. Click <b>Refresh plan</b>.</div>{% endif %}
+    <p class="summary">{{ report.summary }}</p>
+    {% set total = report.recommendations|sum(attribute='est_monthly_savings') %}
+    <p class="muted">Estimated total: <b>{{ total|money }}/month</b> ({{ (total * 12)|money }}/year) · generated {{ report.created_at }} UTC</p>
+    <form method="post" action="/chat/new" class="discuss"><input type="hidden" name="message" value="I'd like to talk through my savings plan. Which recommendation should I start with, and what would the first week look like?">
+      <button class="btn ghost small">Discuss this plan with Claude →</button></form>
+    <ol class="recs">
+      {% for r in report.recommendations %}
+      <li><div class="rechead"><b>{{ r.title }}</b><span class="pill {{ r.difficulty }}">{{ r.difficulty }}</span><span class="save">{{ r.est_monthly_savings|money }}/mo</span></div>
+        <p>{{ r.rationale }}</p>
+        <ul>{% for a in r.actions %}<li>{{ a }}</li>{% endfor %}</ul></li>
+      {% endfor %}
+    </ol>
+    <div class="grid2">
+      {% if report.positives %}<div><h3>Doing well</h3><ul>{% for p in report.positives %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+      {% if report.watch_list %}<div><h3>Keep an eye on</h3><ul>{% for p in report.watch_list %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+    </div>
+  {% elif not ai_enabled() %}<p class="muted">AI features are turned off.</p>
+  {% else %}<p class="muted">Generate a personalized plan from your data. Takes about a minute.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Findings</h2>
+  {% for i in insights %}{% include "_insight.html" %}{% else %}<p class="muted">Nothing flagged. Import more months of data for better detection.</p>{% endfor %}
+</section>
+
+<section class="card">
+  <h2>Recurring charges</h2>
+  <p class="muted small">Detected from regular, similar-sized charges. Inactive ones haven't been charged recently (cancelled, or billed elsewhere).</p>
+  <table class="data">
+    <thead><tr><th>Merchant</th><th>Category</th><th>Every</th><th class="num">Amount</th><th class="num">Per year</th><th>Last</th></tr></thead>
+    <tbody>{% for r in recurring %}
+      <tr class="{{ '' if r.active else 'dim' }}"><td><a href="/transactions?q={{ r.merchant|urlencode }}">{{ r.merchant }}</a>
+        {% if r.price_change %}<span class="tag warn">▲ {{ r.price_change|cents }}</span>{% endif %}{% if not r.active %}<span class="tag">inactive</span>{% endif %}
+        {% if r.active %}<div class="small"><a href="/savings?cancel={{ r.merchant|urlencode }}#add">Cancelled it? Save the money →</a></div>{% endif %}</td>
+        <td>{{ r.category }}</td><td>{{ r.cadence }}</td><td class="num">{{ r.typical_amount|cents }}</td>
+        <td class="num">{{ r.annual_cost|money }}</td><td class="nowrap">{{ r.last_date }}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted">None detected yet. Needs a few months of data.</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

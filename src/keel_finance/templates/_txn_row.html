@@ -1,0 +1,13 @@
+<tr id="t{{ t.id }}" class="{{ 'income' if t.amount > 0 }}">
+  <td class="nowrap">{{ t.date }}</td>
+  <td><div class="merchant">{{ t.merchant }}{% if t.pending %} <span class="tag">pending</span>{% endif %}</div><div class="muted small" title="{{ t.description }}">{{ t.description[:70] }} · {{ t.account_name }}</div></td>
+  <td>
+    <select name="category" hx-post="/transactions/{{ t.id }}/category" hx-target="#t{{ t.id }}" hx-swap="outerHTML"
+            class="catsel {{ 'none' if not t.category }}" aria-label="Category">
+      <option value="">— Uncategorized —</option>
+      {% for c in categories %}<option {{ 'selected' if c.name == t.category }}>{{ c.name }}</option>{% endfor %}
+    </select>
+    <span class="src src-{{ t.category_source }}" title="How this category was chosen">{{ {'manual': 'you', 'learned': 'remembered', 'rule': 'rule', 'ai': 'Claude', 'heuristic': 'guess', 'none': ''}[t.category_source] }}</span>
+  </td>
+  <td class="num nowrap {{ 'pos' if t.amount > 0 }}">{{ t.amount|cents }}</td>
+</tr>

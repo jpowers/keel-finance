@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Ask Claude · Keel{% endblock %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="chatlayout">
+  <aside class="threads">
+    <form method="post" action="/chat/new"><button class="btn small" style="width:100%">+ New chat</button></form>
+    <ul>
+      {% for t in threads %}
+      <li class="{{ 'on' if thread and thread.id == t.id }}"><a href="/chat/{{ t.id }}">{{ t.title or 'New chat' }}</a>
+        <span class="muted small">{{ t.created_at[:10] }}</span></li>
+      {% endfor %}
+    </ul>
+  </aside>
+
+  <section class="chatmain">
+    {% if not ai_enabled() %}
+      <p class="muted">AI features are turned off (KEEL_DISABLE_AI).</p>
+    {% elif not thread %}
+      <div class="chatintro">
+        <h1>Ask Claude about your money</h1>
+        <p class="muted">Each chat starts with a snapshot of your data: totals, categories, recurring charges, findings,
+          {% if has_plan %}your savings plan, {% endif %}savings goals, balances, and the last 12 months of transactions
+          (merchant names and amounts, no account numbers or raw statement text).
+          <a href="/chat-context/new" target="_blank">See exactly what's sent</a>.</p>
+        {% if not has_data %}<p class="flash">Import some statements first so Claude has something to work with.</p>{% endif %}
+        <div class="starters">
+          {% for s in starters %}
+          <form method="post" action="/chat/new"><input type="hidden" name="message" value="{{ s }}"><button class="starter">{{ s }}</button></form>
+          {% endfor %}
+        </div>
+        <form method="post" action="/chat/new" class="composer">
+          <textarea name="message" rows="2" placeholder="Ask anything about your spending, savings plan, or goals…" required></textarea>
+          <button class="btn">Start chat</button>
+        </form>
+      </div>
+    {% else %}
+      <div class="chathead">
+        <div class="muted small">Using your data as of {{ thread.created_at }} UTC · <a href="/chat-context/{{ thread.id }}" target="_blank">context</a></div>
+        <form method="post" action="/chat/{{ thread.id }}/delete" onsubmit="return confirm('Delete this chat?')"><button class="link danger small">Delete chat</button></form>
+      </div>
+      {% if stale %}
+      <div class="flash small">You've imported {{ stale }} statement{{ 's' if stale != 1 }} since this chat started, so Claude doesn't see them here.
+        <form method="post" action="/chat/new" class="inlineform"><button class="link">Start a new chat with current data</button></form></div>
+      {% endif %}
+      <div id="log" class="log" aria-live="polite">
+        {% for m in messages %}
+        <div class="msg {{ m.role }}{{ ' failed' if m.failed }}">{% if m.role == 'assistant' %}<div class="md" data-md="{{ m.text }}"></div>{% else %}<div class="bubble">{{ m.text }}</div>{% if m.failed %}<div class="muted small">Not answered</div>{% endif %}{% endif %}</div>
+        {% endfor %}
+      </div>
+      <form id="composer" class="composer">
+        <textarea id="input" rows="2" placeholder="Ask a follow-up… (Enter to send, Shift+Enter for a new line)" required></textarea>
+        <button class="btn" id="sendbtn">Send</button>
+      </form>
+    {% endif %}
+  </section>
+</div>
+
+{% if thread %}
+<script>
+(() => {
+  const threadId = {{ thread.id }};
+  const log = document.getElementById("log"), input = document.getElementById("input"), btn = document.getElementById("sendbtn");
+  const md = text => DOMPurify.sanitize(marked.parse(text || ""));
+  document.querySelectorAll("[data-md]").forEach(el => el.innerHTML = md(el.dataset.md));
+  const scroll = () => window.scrollTo({top: document.body.scrollHeight});
+  scroll();
+
+  function add(role, html, cls = "") {
+    const div = document.createElement("div");
+    div.className = `msg ${role} ${cls}`;
+    div.innerHTML = html;
+    log.appendChild(div);
+    scroll();
+    return div;
+  }
+
+  async function send(text) {
+    btn.disabled = true; input.disabled = true;
+    const u = add("user", "");
+    const bubble = document.createElement("div"); bubble.className = "bubble"; bubble.textContent = text; u.appendChild(bubble);
+    const a = add("assistant", '<div class="md"></div><div class="typing muted small">Claude is thinking…</div>');
+    const out = a.querySelector(".md"), status = a.querySelector(".typing");
+    let reply = "";
+    try {
+      const res = await fetch(`/chat/${threadId}/send`, {method: "POST", headers: {"Content-Type": "application/json"},
+                                                         body: JSON.stringify({message: text})});
+      if (!res.ok || !res.body) throw new Error(`Request failed (${res.status})`);
+      const reader = res.body.getReader(), dec = new TextDecoder();
+      let buf = "";
+      while (true) {
+        const {value, done} = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, {stream: true});
+        let nl;
+        while ((nl = buf.indexOf("\n")) >= 0) {
+          const ev = JSON.parse(buf.slice(0, nl)); buf = buf.slice(nl + 1);
+          if (ev.t === "text") { reply += ev.v; out.innerHTML = md(reply); status.textContent = "Writing…"; scroll(); }
+          else if (ev.t === "error") { status.remove(); a.insertAdjacentHTML("beforeend", `<div class="flash err small"></div>`);
+                                       a.lastChild.textContent = ev.v; u.classList.add("failed"); }
+          else if (ev.t === "done") { status.remove(); }
+        }
+      }
+    } catch (e) {
+      status.textContent = "Lost the connection: " + e.message; u.classList.add("failed");
+    } finally {
+      btn.disabled = false; input.disabled = false; input.focus();
+    }
+  }
+
+  document.getElementById("composer").addEventListener("submit", e => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text || btn.disabled) return;
+    input.value = "";
+    send(text);
+  });
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); document.getElementById("composer").requestSubmit(); }
+  });
+
+  // A chat started from a starter question or the "Start chat" box arrives with ?send=...
+  const params = new URLSearchParams(location.search);
+  if (params.get("send")) { history.replaceState(null, "", location.pathname); send(params.get("send")); }
+})();
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="pagehead">
+  <div><h1>Transactions</h1><p class="muted">{{ count }} shown · net {{ net|cents }}</p></div>
+  {% if uncategorized and ai_enabled() %}
+  <form method="post" action="/transactions/ai-categorize">
+    <button class="btn" data-busy="Asking Claude…">Categorize {{ uncategorized }} with Claude</button>
+    <div class="muted small">Sends merchant names + amounts only</div>
+  </form>
+  {% endif %}
+</div>
+<form class="filters" method="get">
+  <input type="search" name="q" value="{{ f.q }}" placeholder="Search merchant or description">
+  <select name="account" onchange="this.form.submit()"><option value="">All accounts</option>
+    {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if f.account == a.id }}>{{ a.name }}</option>{% endfor %}</select>
+  <select name="category" onchange="this.form.submit()"><option value="">All categories</option>
+    <option value="__none__" {{ 'selected' if f.category == '__none__' }}>Uncategorized ({{ uncategorized }})</option>
+    {% for c in categories %}<option {{ 'selected' if f.category == c.name }}>{{ c.name }}</option>{% endfor %}</select>
+  <select name="month" onchange="this.form.submit()"><option value="">All months</option>
+    {% for m in months %}<option {{ 'selected' if f.month == m }}>{{ m }}</option>{% endfor %}</select>
+  <button class="btn ghost">Filter</button>
+  {% if f.q or f.account or f.category or f.month %}<a href="/transactions">Clear</a>{% endif %}
+</form>
+<p class="muted small">Changing a category also applies it to that merchant's other transactions and remembers it for future imports.</p>
+<div class="card flush">
+<table class="data txns">
+  <thead><tr><th>Date</th><th>Merchant</th><th>Category</th><th class="num">Amount</th></tr></thead>
+  <tbody>{% for t in rows %}{% include "_txn_row.html" %}{% else %}<tr><td colspan="4" class="muted">No transactions match.</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+{% if pages > 1 %}
+<nav class="pager">
+  {% set qs = '&q=' ~ (f.q|urlencode) ~ '&account=' ~ (f.account or '') ~ '&category=' ~ (f.category|urlencode) ~ '&month=' ~ f.month %}
+  {% if page > 1 %}<a href="?page={{ page - 1 }}{{ qs }}">← Newer</a>{% endif %}
+  <span>Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a href="?page={{ page + 1 }}{{ qs }}">Older →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

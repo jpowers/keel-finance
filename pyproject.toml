@@ -1,0 +1,31 @@
+[project]
+name = "keel-finance"
+version = "0.1.0"
+description = "Local-first personal finance app: import statements, find savings, and optionally ask Claude for a plan."
+authors = [
+    { name = "Jay Powers", email = "jay@vermonster.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=2.10.0",
+    "fastapi>=0.165.0",
+    "httpx>=0.28.1",
+    "jinja2>=3.1.6",
+    "pydantic>=2.14.4",
+    "python-dotenv>=1.2.4",
+    "python-multipart>=0.0.34",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[project.scripts]
+keel = "keel_finance:main"
+
+[build-system]
+requires = ["uv_build>=0.9.28,<0.10.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "pytest>=9.2.0",
+]

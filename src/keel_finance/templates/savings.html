@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% macro goal_select(name="goal_id") %}
+<select name="{{ name }}" required>{% for g in goals %}<option value="{{ g.id }}">{{ g.goal.name }}</option>{% endfor %}</select>
+{% endmacro %}
+{% block content %}
+<div class="pagehead">
+  <div><h1>Savings</h1>
+    <p class="muted">Money you didn't spend, moved where it counts.{% if goals %} {{ total_balance|money }} saved across {{ goals|length }} goal{{ 's' if goals|length != 1 }}.{% endif %}</p></div>
+</div>
+
+{% include "_skip.html" %}
+
+{% if total_pending > 0 %}
+<section class="card readybox">
+  <div class="cardhead"><h2>Ready to move: {{ total_pending|cents }}</h2></div>
+  <p class="muted small">Make the transfer in your bank's app. When you import the statement that shows it, it's matched automatically if the amount is exact.
+    Moving the whole total in one transfer works too. It's split across goals.</p>
+  <table class="data">
+    {% for g in goals if g.pending > 0 %}
+    <tr><td>Move <b>{{ g.pending|cents }}</b> to <b>{{ g.goal.name }}</b>{% set acct = (accounts|selectattr('id', 'equalto', g.goal.account_id)|first) %}{% if acct %} <span class="muted">({{ acct.name }})</span>{% endif %}</td>
+      <td class="num"><form method="post" action="/savings/goals/{{ g.id }}/moved" onsubmit="return confirm('Record {{ g.pending|cents }} as moved to {{ g.goal.name }}? Only do this if the transfer won\'t show up in an imported statement.')">
+        <button class="link">Mark as moved</button></form></td></tr>
+    {% endfor %}
+  </table>
+</section>
+{% endif %}
+
+<section class="goals">
+  {% for g in goals %}
+  <article class="card goal">
+    <div class="cardhead">
+      <h2>{{ g.goal.name }}</h2>
+      <details class="inline"><summary>Edit</summary><div class="pop">
+        <form method="post" action="/savings/goals/{{ g.id }}" class="stack">
+          <label>Name <input name="name" value="{{ g.goal.name }}" required></label>
+          <label>Target <input name="target" value="{{ g.goal.target or '' }}" inputmode="decimal" placeholder="optional"></label>
+          <label>Already saved <input name="starting" value="{{ g.goal.starting or '' }}" inputmode="decimal"></label>
+          <label>Savings account <select name="account_id"><option value="">Not tracked</option>
+            {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == g.goal.account_id }}>{{ a.name }}</option>{% endfor %}</select></label>
+          <button class="btn small">Save</button>
+        </form>
+        <form method="post" action="/savings/goals/{{ g.id }}/delete" onsubmit="return confirm('Delete {{ g.goal.name }} and its savings history?')"><button class="link danger">Delete goal</button></form>
+      </div></details>
+    </div>
+    <div class="goalnum"><span class="big">{{ g.balance|money }}</span>{% if g.goal.target %}<span class="muted"> of {{ g.goal.target|money }}</span>{% endif %}</div>
+    {% if g.progress is not none %}
+    <div class="meter" role="meter" aria-valuenow="{{ (g.progress * 100)|round }}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress toward {{ g.goal.name }}">
+      <span style="width: {{ (g.progress * 100)|round(1) }}%"></span></div>
+    <div class="muted small">{{ (g.progress * 100)|round|int }}% of target</div>
+    {% endif %}
+    <dl class="stats">
+      <div><dt>Earned</dt><dd>{{ g.earned|cents }}</dd></div>
+      <div><dt>Moved</dt><dd>{{ g.transferred|cents }}</dd></div>
+      <div><dt>Ready</dt><dd class="{{ 'ready' if g.pending > 0 }}">{{ g.pending|cents }}</dd></div>
+    </dl>
+    {% if g.rules or g.entries %}
+    <ul class="sources">
+      {% for r in g.rules %}
+      <li class="{{ 'ended' if r.rule.ended_at }}">
+        <div class="srchead"><span class="pill st-{{ r.status }}">{{ {'watching': 'checking', 'confirmed': 'confirmed', 'charged_again': '⚠ charged again', 'waiting': 'starts soon', 'earning': 'tracking', 'ended': 'ended'}[r.status] }}</span>
+          <b>{{ r.title }}</b><span class="amt">{{ r.total|cents }}</span></div>
+        <div class="muted small">{{ r.detail }}
+          {% if not r.rule.ended_at %}<form method="post" action="/savings/rules/{{ r.rule.id }}/end" class="inlineform"><button class="link">Stop</button></form>{% endif %}
+          <form method="post" action="/savings/rules/{{ r.rule.id }}/delete" class="inlineform" onsubmit="return confirm('Remove this and the {{ r.total|cents }} it earned?')"><button class="link danger">Remove</button></form></div>
+      </li>
+      {% endfor %}
+      {% for e in g.entries[:5] %}
+      <li><div class="srchead"><span class="pill">logged</span><b>{{ e.note or 'Logged savings' }}</b><span class="amt">{{ e.amount|cents }}</span></div>
+        <div class="muted small">{{ e.date }} <form method="post" action="/savings/entries/{{ e.id }}/delete" class="inlineform"><button class="link danger">Remove</button></form></div></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted small">Nothing feeding this goal yet. <a href="#add">Add a way to save</a>.</p>{% endif %}
+  </article>
+  {% endfor %}
+
+  <article class="card goal newgoal">
+    <h2>{{ 'New goal' if goals else 'Create your first goal' }}</h2>
+    <form method="post" action="/savings/goals" class="stack">
+      <label>Name <input name="name" placeholder="e.g. Emergency fund" required></label>
+      <div class="row">
+        <label>Target <input name="target" inputmode="decimal" placeholder="optional"></label>
+        <label>Already saved <input name="starting" inputmode="decimal" placeholder="0"></label>
+      </div>
+      <label>Savings account <select name="account_id"><option value="">Not tracked</option>
+        {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.type == 'savings' and loop.first }}>{{ a.name }}</option>{% endfor %}</select>
+        <span class="muted small">If you import this account's statements, deposits into it are recognized as transfers to this goal.</span></label>
+      <button class="btn small">Create goal</button>
+    </form>
+  </article>
+</section>
+
+<section class="card" id="add">
+  <h2>Add a way to save</h2>
+  {% if not goals %}<p class="muted">Create a goal first, then send savings to it from here.</p>{% else %}
+  <div class="ways">
+    <form method="post" action="/savings/rules/cancel" class="stack way">
+      <h3>I cancelled a subscription</h3>
+      <p class="muted small">Each time it would have been charged and your statements show it wasn't, that amount is saved.</p>
+      {% if recurring %}
+      <select name="merchant" required>
+        {% for r in recurring %}<option value="{{ r.merchant }}" {{ 'selected' if pre.cancel == r.merchant }}>{{ r.merchant }}: {{ r.last_amount|cents }} {{ r.cadence }}{% if r.cadence != 'monthly' %} (≈{{ cadence_monthly(r.last_amount, r.cadence)|cents }}/mo){% endif %}{% if not r.active %} · last charged {{ r.last_date }}{% endif %}</option>{% endfor %}
+      </select>
+      <label>Save toward {{ goal_select() }}</label>
+      <button class="btn small">Track it</button>
+      {% else %}<p class="muted small">No active recurring charges detected. Import a few months of statements first.</p>{% endif %}
+    </form>
+
+    <form method="post" action="/savings/rules/spend-less" class="stack way">
+      <h3>I'm spending less on…</h3>
+      <p class="muted small">Your usual amount is fixed now. Each complete month you spend under it, the difference is saved.</p>
+      <select name="category" required id="sl-cat" onchange="const u=this.selectedOptions[0].dataset.usual; document.getElementById('sl-usual').placeholder = u ? u + ' (3-month avg)' : 'usual per month'">
+        {% for c in expense_cats %}<option value="{{ c }}" data-usual="{{ usual.get(c, 0)|round|int if usual.get(c) else '' }}" {{ 'selected' if pre.category == c }}>{{ c }}{% if usual.get(c) %}: avg {{ usual[c]|money }}/mo{% endif %}</option>{% endfor %}
+      </select>
+      <div class="row">
+        <label>Usual per month <input name="usual" id="sl-usual" inputmode="decimal" placeholder="3-month avg"></label>
+        <label>Starting <input name="start_month" type="month" value="{{ this_month }}"></label>
+      </div>
+      <label>Save toward {{ goal_select() }}</label>
+      <button class="btn small">Track it</button>
+    </form>
+
+  </div>
+  {% endif %}
+</section>
+
+{% if goals %}
+<section class="card" id="transfers">
+  <div class="cardhead"><h2>Transfers</h2>
+    <form method="post" action="/savings/match"><button class="btn ghost small">Find matches</button></form></div>
+  {% if candidates %}
+  <h3>Could these be savings?</h3>
+  <p class="muted small">Recent transfers that weren't matched automatically. Assign the ones that were savings contributions.</p>
+  <table class="data">
+    <tbody>{% for t in candidates %}
+    <tr><td class="nowrap">{{ t.date }}</td><td>{{ t.description[:60] }}<div class="muted small">{{ t.account_name }}</div></td>
+      <td class="num nowrap">{{ t.amount|abs|cents }}</td>
+      <td class="nowrap"><form method="post" action="/savings/transfers/{{ t.id }}/assign" class="row" style="margin:0;justify-content:flex-end">
+        <select name="goal">{% for g in goals %}<option value="{{ g.id }}">{{ g.goal.name }}</option>{% endfor %}{% if goals|length > 1 %}<option value="split">Split by what's ready</option>{% endif %}</select>
+        <button class="btn small">Assign</button>
+        <button class="link small" formaction="/savings/transfers/{{ t.id }}/dismiss" formnovalidate>Not savings</button></form></td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% endif %}
+  {% set moved = goals|map(attribute='allocations')|sum(start=[]) %}
+  {% if moved %}
+  <h3>Moved to goals</h3>
+  <table class="data"><tbody>
+    {% for a in moved|sort(attribute='date', reverse=True) %}
+    <tr><td class="nowrap">{{ a.date }}</td>
+      <td>{% if a.transaction_id %}{{ a.description[:60] }}<div class="muted small">{{ a.account_name }}{% if a.auto %} · matched automatically{% endif %}</div>{% else %}Marked as moved{% endif %}</td>
+      <td>{{ goal_names[a.goal_id] }}</td><td class="num">{{ a.amount|cents }}</td>
+      <td>{% if a.transaction_id %}<form method="post" action="/savings/transfers/{{ a.transaction_id }}/unassign"><button class="link">Unassign</button></form>{% endif %}</td></tr>
+    {% endfor %}
+  </tbody></table>
+  {% elif not candidates %}<p class="muted small">No transfers yet. After you move money and import the statement, it shows up here.</p>{% endif %}
+</section>
+
+{% if activity %}
+<section class="card">
+  <h2>Recent savings</h2>
+  <table class="data"><tbody>
+    {% for i in activity %}<tr><td class="nowrap">{{ i.date }}</td><td>{{ i.label }}</td><td class="muted">{{ goal_names[i.goal_id] }}</td><td class="num">{{ i.amount|cents }}</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}
