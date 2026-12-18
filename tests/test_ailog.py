@@ -38,7 +38,7 @@ def test_chat_turns_share_one_stored_system_prompt(conn, monkeypatch):
         _events(chat.stream_reply(tid, text))
     log = ailog.entries(conn)
     assert [e["feature"] for e in log] == ["chat"] * 3
-    assert log[0]["error"] and "credentials" in log[0]["error"]
+    assert log[0]["error"] and "API key" in log[0]["error"]
     assert conn.execute("SELECT COUNT(*) FROM ai_log_blobs").fetchone()[0] == 1
     d = ailog.detail(conn, log[1]["id"])
     assert "Taco Spot" in d["system_text"]
@@ -69,3 +69,14 @@ def test_admin_pages(conn):
     c.post("/admin/ai/clear")
     assert ailog.entries(conn) == []
     assert c.get("/admin/ai/1", follow_redirects=False).status_code == 303
+
+
+def test_missing_api_key_gives_a_clear_message(conn, monkeypatch, tmp_path):
+    import pytest
+    from keel_finance import ai
+
+    for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE", "ANTHROPIC_CONFIG_DIR"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))  # no `ant auth login` profile either
+    with pytest.raises(ai.AIError, match="No Anthropic API key"):
+        ai._client()

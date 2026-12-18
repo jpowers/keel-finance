@@ -30,7 +30,16 @@ class AIError(RuntimeError):
 def _client() -> anthropic.Anthropic:
     if not config.ai_enabled():
         raise AIError("AI features are disabled (KEEL_DISABLE_AI is set).")
-    return anthropic.Anthropic()
+    client = anthropic.Anthropic()
+    # With no key, token or `ant auth login` profile, the SDK raises a bare TypeError on the first
+    # request. Catch that here so every Claude feature can say what's missing.
+    if not (client.api_key or client.auth_token or getattr(client, "_token_cache", True)):
+        raise AIError(NO_CREDENTIALS)
+    return client
+
+
+NO_CREDENTIALS = ("No Anthropic API key found. Put ANTHROPIC_API_KEY=sk-ant-... in the .env file in the project "
+                  "folder (see .env.example) and restart Keel.")
 
 
 def _parse(conn: sqlite3.Connection, feature: str, output_format: type[BaseModel], *, system: str, prompt: str, effort: str):
@@ -66,8 +75,7 @@ def _parse(conn: sqlite3.Connection, feature: str, output_format: type[BaseModel
 def describe_error(e: Exception) -> str:
     """Turn an Anthropic SDK exception into a message for the person using the app."""
     if isinstance(e, anthropic.AuthenticationError):
-        return ("No valid Anthropic credentials. Put ANTHROPIC_API_KEY=sk-ant-... in the .env file in the project "
-                "folder (see .env.example) and restart the app.")
+        return "Anthropic didn't accept your API key. " + NO_CREDENTIALS.split(". ", 1)[1]
     if isinstance(e, anthropic.PermissionDeniedError):
         return f"Your API key can't use this model: {e.message}"
     if isinstance(e, anthropic.RateLimitError):
