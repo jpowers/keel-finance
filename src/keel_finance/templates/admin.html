@@ -26,7 +26,7 @@
   {% if backups %}
   <table class="data">
     <thead><tr><th>Saved</th><th>File</th><th class="num">Size</th></tr></thead>
-    <tbody>{% for b in backups %}<tr><td>{{ b.taken.strftime('%b %-d, %Y, %-I:%M %p') }}</td><td class="muted">{{ b.path.name }}</td>
+    <tbody>{% for b in backups %}<tr><td>{{ b.taken|stamp }}</td><td class="muted">{{ b.path.name }}</td>
       <td class="num">{{ "%.1f"|format(b.size / 1e6) }} MB</td></tr>{% endfor %}</tbody>
   </table>
   {% else %}<p class="muted">No backups yet.</p>{% endif %}

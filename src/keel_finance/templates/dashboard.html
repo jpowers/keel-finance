@@ -3,7 +3,7 @@
 {% block content %}
 <section class="course">
   <div class="when">
-    <span>{{ start.strftime('%b %-d, %Y') }} to {{ end.strftime('%b %-d, %Y') }}</span>
+    <span>{{ start|day_year }} to {{ end|day_year }}</span>
     <form class="seg" aria-label="Period">
       {% for n in [3, 6, 12, 24] %}<button name="months" value="{{ n }}" class="{{ 'on' if months == n }}">{{ n }} months</button>{% endfor %}
     </form>

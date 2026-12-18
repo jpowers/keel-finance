@@ -21,7 +21,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse,
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import advice, ai, ailog, backup, analytics, auth, categorize, chat, config, crypto, db, ingest, insights, networth, retire, savings, sync
+from . import advice, ai, ailog, backup, dates, analytics, auth, categorize, chat, config, crypto, db, ingest, insights, networth, retire, savings, sync
 from .importers import SUPPORTED
 
 HERE = Path(__file__).parent
@@ -122,10 +122,13 @@ def _localtime(v) -> str:
     if not v:
         return ""
     dt = datetime.fromisoformat(v).replace(tzinfo=timezone.utc) if isinstance(v, str) else v
-    return dt.astimezone().strftime("%b %-d, %-I:%M %p")
+    dt = dt.astimezone()
+    return f"{dates.day(dt)}, {dates.clock(dt)}"
 
 
 templates.env.filters["localtime"] = _localtime
+templates.env.filters["day_year"] = dates.day_year
+templates.env.filters["stamp"] = lambda dt: f"{dates.day_year(dt)}, {dates.clock(dt)}"
 templates.env.globals["ai_enabled"] = config.ai_enabled
 templates.env.globals["account_types"] = dict(ACCOUNT_TYPES)
 templates.env.globals["tax_treatments"] = networth.TAX_TREATMENTS

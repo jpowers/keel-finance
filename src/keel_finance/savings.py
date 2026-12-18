@@ -20,7 +20,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from . import analytics
+from . import analytics, dates
 
 # cadence -> (step, unit, grace days before a missing charge counts as skipped, charges per year)
 CADENCES = {
@@ -146,18 +146,18 @@ def _eval_cancel(conn: sqlite3.Connection, rule: sqlite3.Row, ended: date | None
     stop = min(x for x in (data_end - timedelta(days=grace), ended, again and again - timedelta(days=1)) if x)
     items, k = [], 1
     while (due := nth_charge(last, cadence, k)) <= stop:
-        items.append(Earned(due, amount, f"{merchant}: skipped charge due {due:%b %-d}", rule["goal_id"]))
+        items.append(Earned(due, amount, f"{merchant}: skipped charge due {dates.day(due)}", rule["goal_id"]))
         k += 1
     nxt = nth_charge(last, cadence, k)
     if again:
-        status, detail = "charged_again", f"{merchant} charged you again on {again:%b %-d, %Y}. Check that the cancellation went through."
+        status, detail = "charged_again", f"{merchant} charged you again on {dates.day_year(again)}. Check that the cancellation went through."
     elif ended:
-        status, detail = "ended", f"Stopped tracking on {ended:%b %-d, %Y}."
+        status, detail = "ended", f"Stopped tracking on {dates.day_year(ended)}."
     elif items:
-        status, detail = "confirmed", f"No charge since {last:%b %-d}. Next skipped charge due {nxt:%b %-d}."
+        status, detail = "confirmed", f"No charge since {dates.day(last)}. Next skipped charge due {dates.day(nxt)}."
     else:
-        status, detail = "watching", (f"Waiting to confirm: the next charge was due {nxt:%b %-d}. "
-                                      f"Import statements through {nxt + timedelta(days=grace):%b %-d} to verify.")
+        status, detail = "watching", (f"Waiting to confirm: the next charge was due {dates.day(nxt)}. "
+                                      f"Import statements through {dates.day(nxt + timedelta(days=grace))} to verify.")
     return RuleStatus(rule, status, detail, items)
 
 
@@ -173,7 +173,7 @@ def _eval_spend_less(conn: sqlite3.Connection, rule: sqlite3.Row, ended: date | 
             items.append(Earned(month_end(m), round(usual - actual, 2),
                                 f"{category} {m}: spent ${actual:,.0f} vs usual ${usual:,.0f}", rule["goal_id"]))
     if ended:
-        status, detail = "ended", f"Stopped tracking on {ended:%b %-d, %Y}."
+        status, detail = "ended", f"Stopped tracking on {dates.day_year(ended)}."
     elif not months:
         status, detail = "waiting", f"Counting starts with {month_end(start):%B %Y}. Import that whole month to see results."
     else:
