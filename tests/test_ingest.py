@@ -91,3 +91,19 @@ def test_web_inbox_flow(conn):
 
         client.post("/accounts/new", data={"name": "Savings", "type": "savings"})
         assert (root / "Savings").is_dir()
+
+
+def test_files_in_every_case_variant_folder_are_imported(conn, tmp_path):
+    import pytest
+
+    probe = tmp_path / "CaseProbe"
+    probe.mkdir()
+    if (tmp_path / "caseprobe").exists():
+        pytest.skip("case-insensitive file system (macOS, Windows): only one folder can exist")
+    _acct(conn, "Amex Gold", "credit_card")
+    root = config.inbox_dir()
+    for name in ("amex gold", "Amex Gold"):
+        (root / name).mkdir(parents=True)
+    (root / "amex gold" / "a.qfx").write_bytes((SAMPLE / "rewards_card.qfx").read_bytes())
+    (root / "Amex Gold" / "b.csv").write_bytes(CSV)
+    assert sorted(r.file for r in ingest.scan(conn)) == ["a.qfx", "b.csv"]

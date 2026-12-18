@@ -58,8 +58,12 @@ def ensure_folders(conn: sqlite3.Connection) -> Path:
     """Create the inbox and a subfolder for every account."""
     root = config.inbox_dir()
     root.mkdir(mode=0o700, parents=True, exist_ok=True)  # statements are private too
+    # Folder names match accounts ignoring case. On case-sensitive file systems (Linux), don't add
+    # "Amex Gold" next to an "amex gold" you already made.
+    have = {d.name.casefold() for d in root.iterdir() if d.is_dir()}
     for (name,) in conn.execute("SELECT name FROM accounts"):
-        (root / folder_name(name)).mkdir(exist_ok=True)
+        if folder_name(name).casefold() not in have:
+            (root / folder_name(name)).mkdir(exist_ok=True)
     return root
 
 
@@ -108,12 +112,11 @@ def scan(conn: sqlite3.Connection) -> list[FileResult]:
     root = ensure_folders(conn)
     results = []
     for key, account in _accounts_by_folder(conn).items():
-        folder = next((d for d in root.iterdir() if d.is_dir() and d.name.casefold() == key), None)
-        if folder is None:
-            continue
-        for path in sorted(folder.iterdir()):
-            if _is_statement(path):
-                results.append(_import_path(conn, account, path))
+        # Every folder matching ignoring case: Linux allows both "Amex Gold" and "amex gold".
+        for folder in sorted(d for d in root.iterdir() if d.is_dir() and d.name.casefold() == key):
+            for path in sorted(folder.iterdir()):
+                if _is_statement(path):
+                    results.append(_import_path(conn, account, path))
     return results
 
 
