@@ -7,6 +7,7 @@ def _private_data_dir(tmp_path, monkeypatch):
     next to the database). Tests that need a connection use `conn` below."""
     monkeypatch.setenv("KEEL_DB", str(tmp_path / "test.db"))
     monkeypatch.setenv("KEEL_INBOX", str(tmp_path / "inbox"))
+    monkeypatch.setenv("KEEL_DISABLE_BACKUP", "1")  # no background backups; test_backup.py calls it directly
 
 
 @pytest.fixture()

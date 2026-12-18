@@ -15,6 +15,25 @@
 </section>
 </div>
 
+<section class="card" id="backups">
+  <div class="cardhead">
+    <div><h2>Backups</h2>
+      <p class="muted small">{% if backups_off %}Automatic backups are off (KEEL_DISABLE_BACKUP).{% else %}A copy of your
+        database is saved once a day while Keel runs. The newest 7 are kept, plus one from each of the last 12 months.{% endif %}
+        Folder: <code class="wrap">{{ backup_dir }}</code></p></div>
+    <form method="post" action="/admin/backup"><button class="btn small ghost" data-busy="Backing up…">Back up now</button></form>
+  </div>
+  {% if backups %}
+  <table class="data">
+    <thead><tr><th>Saved</th><th>File</th><th class="num">Size</th></tr></thead>
+    <tbody>{% for b in backups %}<tr><td>{{ b.taken.strftime('%b %-d, %Y, %-I:%M %p') }}</td><td class="muted">{{ b.path.name }}</td>
+      <td class="num">{{ "%.1f"|format(b.size / 1e6) }} MB</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="muted">No backups yet.</p>{% endif %}
+  <p class="muted small">To restore one: stop Keel, copy the backup over <code class="wrap">{{ db_file }}</code>, then start Keel again.
+    These copies are on the same disk as your data. To survive a disk failure, set <code>KEEL_BACKUP_DIR</code> to an external drive.</p>
+</section>
+
 <section class="card flush" id="ailog">
   <div class="cardhead" style="padding:18px 20px 0">
     <div><h2>Claude request log</h2>

@@ -21,7 +21,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse,
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import advice, ai, ailog, analytics, auth, categorize, chat, config, crypto, db, ingest, insights, networth, retire, savings, sync
+from . import advice, ai, ailog, backup, analytics, auth, categorize, chat, config, crypto, db, ingest, insights, networth, retire, savings, sync
 from .importers import SUPPORTED
 
 HERE = Path(__file__).parent
@@ -39,6 +39,9 @@ async def lifespan(app: FastAPI):
     # Background jobs: bank sync every few hours, crypto prices hourly. Off in tests.
     tasks = [] if os.environ.get("KEEL_DISABLE_SYNC") else [
         asyncio.create_task(sync.background_loop()), asyncio.create_task(crypto.background_loop())]
+    # Daily backups run even with sync off; only an explicit setting (or the test suite) turns them off.
+    if not os.environ.get("KEEL_DISABLE_BACKUP"):
+        tasks.append(asyncio.create_task(backup.background_loop()))
     yield
     for task in tasks:
         task.cancel()
@@ -994,7 +997,18 @@ def admin_page(request: Request, feature: str = "", conn: sqlite3.Connection = D
         ("Chats", "chat_threads"), ("Savings plans", "ai_reports"))}
     log = [e for e in ailog.entries(conn, 300) if not feature or e["feature"] == feature][:100]
     return render(request, "admin.html", info=info, counts=counts, log=log, log_stats=ailog.stats(conn),
-                  features=ailog.FEATURES, feature=feature, keep=ailog.MAX_ENTRIES)
+                  features=ailog.FEATURES, feature=feature, keep=ailog.MAX_ENTRIES,
+                  backups=backup.existing(), backup_dir=backup.folder(), db_file=path,
+                  backups_off=bool(os.environ.get("KEEL_DISABLE_BACKUP")))
+
+
+@app.post("/admin/backup")
+def admin_backup():
+    try:
+        b = backup.create()
+    except backup.BackupError as e:
+        return redirect("/admin#backups", str(e), error=True)
+    return redirect("/admin#backups", f"Backed up to {b.path.name}.")
 
 
 @app.get("/admin/ai/{log_id}", response_class=HTMLResponse)

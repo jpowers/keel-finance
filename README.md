@@ -177,6 +177,18 @@ turns, categorization, savings plans) with the full system prompt, messages, rep
 any error. Click an entry to read it, or open **Raw JSON**. The newest 300 are kept in your local
 database; **Clear log** deletes them.
 
+## Backups
+
+Keel copies your database once a day while it runs (and at startup if the last copy is over a day
+old) to `backups/` next to the database. It keeps the newest 7 plus one from each of the last 12
+months, and checks each copy as it's made. **Admin → Back up now** makes one on demand.
+
+To restore: stop Keel, copy a backup over `finance.db`, and start it again.
+
+The copies sit on the same disk as your data, so they protect against mistakes, not a dead disk. Set
+`KEEL_BACKUP_DIR` to an external drive for that. A folder synced to a cloud service works too, but
+that puts your financial history on someone else's servers. `KEEL_DISABLE_BACKUP=1` turns backups off.
+
 ## Savings goals
 
 The **Savings** page turns money you didn't spend into transfers toward goals (e.g. an emergency
