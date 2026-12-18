@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
@@ -283,9 +284,37 @@ DEFAULT_CATEGORIES = [
 ]
 
 
+_checked: set[Path] = set()
+
+
+def _make_private(path: Path) -> None:
+    """Keep financial data readable only by the account running Keel.
+
+    New folders get 0700 and a new database 0600 (SQLite gives its -wal/-shm files the same mode).
+    Files already in the default data folder are tightened once per run; a folder you chose with
+    KEEL_DB is left as it is. Windows ignores these modes: there, your user folder's permissions apply.
+    """
+    if path in _checked:
+        return
+    folder = path.parent
+    if not folder.exists():
+        folder.mkdir(mode=0o700, parents=True)
+    if not path.exists():
+        os.close(os.open(path, os.O_WRONLY | os.O_CREAT, 0o600))
+    if folder == config.DEFAULT_DATA_DIR:
+        try:
+            folder.chmod(0o700)
+            for f in folder.iterdir():
+                if f.is_file():
+                    f.chmod(0o600)
+        except OSError:
+            pass
+    _checked.add(path)
+
+
 def connect(path: Path | None = None) -> sqlite3.Connection:
     path = path or config.db_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
+    _make_private(path)
     # One connection per request; FastAPI may open it on a worker thread and use it on another.
     conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row

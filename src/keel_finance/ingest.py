@@ -57,7 +57,7 @@ def folder_name(account_name: str) -> str:
 def ensure_folders(conn: sqlite3.Connection) -> Path:
     """Create the inbox and a subfolder for every account."""
     root = config.inbox_dir()
-    root.mkdir(parents=True, exist_ok=True)
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)  # statements are private too
     for (name,) in conn.execute("SELECT name FROM accounts"):
         (root / folder_name(name)).mkdir(exist_ok=True)
     return root
