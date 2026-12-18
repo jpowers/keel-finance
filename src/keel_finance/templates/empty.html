@@ -2,12 +2,16 @@
 {% block content %}
 <section class="hero">
   <h1>Let's see where your money goes.</h1>
-  <p class="lede">Import statements from your bank, credit cards, and brokerage. Everything is stored on this computer at <code>~/.keel-finance/finance.db</code>.</p>
+  <p class="lede">Import statements from your bank, credit cards, and brokerage. Everything is stored on this computer at <code>{{ db_file }}</code>.</p>
   <a class="btn" href="/import">Import your first statement</a>
   <div class="steps">
     <div><b>1. Download</b><p>On your bank's site, look for <em>Download transactions</em> or <em>Export</em>. Choose CSV, QFX (Quicken), or OFX. Grab 6–12 months if you can.</p></div>
     <div><b>2. Import</b><p>Upload each file and pick (or create) the account it belongs to. Re-importing overlapping dates is safe; duplicates are skipped.</p></div>
     <div><b>3. Review</b><p>Most transactions are categorized automatically. Fix the rest once and the app remembers. Then check <em>Cut back</em>.</p></div>
+  </div>
+  <div class="also">
+    <p><b>Rather not download files every month?</b> Connect <a href="/accounts#sync">bank sync</a> and new transactions and balances come in every few hours while Keel runs.</p>
+    {% if needs_key %}<p><b>Want Claude's help?</b> Add an Anthropic API key to <code>.env</code> as <code>ANTHROPIC_API_KEY</code> and restart Keel to turn on categorizing, savings plans and Ask Claude. Everything else works without it.</p>{% endif %}
   </div>
 </section>
 {% endblock %}

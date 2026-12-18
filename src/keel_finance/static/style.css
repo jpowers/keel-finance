@@ -199,6 +199,8 @@ details.inline .pop form + form { margin-top: 12px; padding-top: 10px; border-to
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 36px; text-align: left; }
 .steps > div { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
 .steps p { color: var(--ink-2); font-size: 14px; margin: 6px 0 0; }
+.hero .also { text-align: left; margin-top: 28px; border-top: 1px solid var(--line); padding-top: 8px; }
+.hero .also p { color: var(--ink-2); font-size: 14px; margin: 12px 0 0; }
 @media (max-width: 720px) { .steps { grid-template-columns: 1fr; } .bars a { grid-template-columns: 110px 1fr 70px; } }
 .tips { padding-left: 18px; color: var(--ink-2); font-size: 14px; }
 .tips li { margin-bottom: 8px; }

@@ -158,7 +158,8 @@ def _categories(conn: sqlite3.Connection) -> list[sqlite3.Row]:
 def dashboard(request: Request, months: int = 12, conn: sqlite3.Connection = Depends(get_conn)):
     rng = analytics.data_range(conn)
     if not rng:
-        return render(request, "empty.html")
+        return render(request, "empty.html", db_file=str(config.db_path()).replace(str(Path.home()), "~", 1),
+                      needs_key=config.ai_enabled() and not os.environ.get("ANTHROPIC_API_KEY"))
     start, end = rng
     month_list = [m for m in analytics.months_back(end, months) if m >= analytics.month_key(start)]
     totals = analytics.monthly_totals(conn, month_list)

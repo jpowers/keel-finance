@@ -9,7 +9,8 @@ def test_all_pages_render_with_sample_data(conn):
     from keel_finance.web import app
 
     with TestClient(app) as client:
-        assert "first statement" in client.get("/").text  # empty state
+        first = client.get("/").text  # empty state
+        assert "first statement" in first and 'href="/accounts#sync"' in first
         for fname, typ in [("checking.csv", "checking"), ("credit_card.csv", "credit_card"),
                            ("rewards_card.qfx", "credit_card"), ("brokerage.csv", "investment")]:
             r = client.post("/import", data={"account_id": "new", "new_name": fname, "new_type": typ, "sign_mode": "auto"},
