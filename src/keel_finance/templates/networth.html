@@ -152,7 +152,7 @@
 {% if points|length > 1 %}
 <script>
 (() => {
-  const d = {{ chart|safe }};
+  const d = {{ chart|tojson }};
   const css = getComputedStyle(document.documentElement);
   const v = n => css.getPropertyValue(n).trim();
   const fmt = x => (x < 0 ? "-$" : "$") + Math.abs(Math.round(x)).toLocaleString();

@@ -19,6 +19,7 @@ import os
 import secrets
 import threading
 import time
+from urllib.parse import urlsplit
 
 from . import config
 
@@ -49,6 +50,37 @@ def passcode_problem() -> str | None:
 def is_local(host: str | None) -> bool:
     try:
         return ipaddress.ip_address(host or "").is_loopback
+    except ValueError:
+        return False
+
+
+# Names this computer's browser uses to reach Keel. A request from this computer addressed to any
+# other name is a DNS-rebinding attempt: a website pointing its own domain at 127.0.0.1 to read your data.
+LOCAL_NAMES = {"localhost", "127.0.0.1", "::1"}
+
+
+def hostname(host_header: str | None) -> str:
+    """'Example.com:8765' -> 'example.com', '[::1]:8765' -> '::1'."""
+    try:
+        return urlsplit("//" + (host_header or "")).hostname or ""
+    except ValueError:
+        return ""
+
+
+def same_site(request_headers) -> bool:
+    """False if a browser says this request came from another website (cross-site request forgery).
+
+    Browsers send Sec-Fetch-Site on every request, and Origin on POSTs. Requests without either
+    (curl, scripts on this computer) aren't from a web page, so they pass.
+    """
+    site = request_headers.get("sec-fetch-site")
+    if site is not None:
+        return site in ("same-origin", "none")
+    origin = request_headers.get("origin")
+    if origin is None:
+        return True
+    try:
+        return urlsplit(origin).netloc.lower() == (request_headers.get("host") or "").lower()
     except ValueError:
         return False
 

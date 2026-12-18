@@ -51,12 +51,32 @@ templates = Jinja2Templates(directory=HERE / "templates")
 OPEN_PATHS = ("/login", "/static/")  # reachable before signing in (the sign-in page and its styles/icon)
 
 
+SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
+SECURITY_HEADERS = {
+    "X-Frame-Options": "DENY",  # no other site can show Keel in a frame and trick you into clicking
+    "Content-Security-Policy": "frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "same-origin",  # links out don't carry your search terms or filters
+}
+
+
 @app.middleware("http")
-async def require_passcode(request: Request, call_next):
-    """Other devices (your phone) sign in with the passcode; this computer never has to."""
+async def protect(request: Request, call_next):
+    """Checks every request: other websites can't read or change your data, and other devices sign in."""
+    response = await _check(request, call_next)
+    response.headers.update(SECURITY_HEADERS)
+    return response
+
+
+async def _check(request: Request, call_next):
+    local = auth.is_local(request.client.host if request.client else None)
+    if local and auth.hostname(request.headers.get("host")) not in auth.LOCAL_NAMES:
+        return PlainTextResponse("Open Keel at http://127.0.0.1 or http://localhost.", status_code=403)
+    if request.method not in SAFE_METHODS and not auth.same_site(request.headers):
+        return PlainTextResponse("Blocked: this request came from another website.", status_code=403)
+    # Other devices (your phone) sign in with the passcode; this computer never has to.
     path = request.url.path
-    if (auth.is_local(request.client.host if request.client else None) or path.startswith(OPEN_PATHS)
-            or auth.valid_session(request.cookies.get(auth.COOKIE))):
+    if local or path.startswith(OPEN_PATHS) or auth.valid_session(request.cookies.get(auth.COOKIE)):
         return await call_next(request)
     if auth.passcode_problem():
         return PlainTextResponse("Keel is only available on the computer it runs on.", status_code=403)
@@ -73,7 +93,8 @@ def login_page(request: Request, next: str = "/", error: str = ""):
 
 @app.post("/login")
 def login(request: Request, passcode: str = Form(""), next: str = Form("/")):
-    back = next if next.startswith("/") and not next.startswith("//") else "/"
+    # Only paths on this site: browsers read "/\\evil.example" as "//evil.example", another site.
+    back = next if next.startswith("/") and not next.startswith(("//", "/\\")) else "/"
     err = auth.attempt(request.client.host if request.client else "?", passcode)
     if err:
         return RedirectResponse(f"/login?next={quote(back)}&error={quote(err)}", status_code=303)
@@ -184,14 +205,14 @@ def dashboard(request: Request, months: int = 12, conn: sqlite3.Connection = Dep
         insights=found[:5], potential=sum(i.annual_savings for i in found), show_recent=True, **_skip_ctx(conn, "/"),
         n_full=len(full), steps=advice.visible(conn)[0], areas=advice.AREAS,
         recurring_total=sum(r.annual_cost for r in recurring if r.active),
-        chart=json.dumps({
+        chart={
             "months": [t["month"] for t in totals],
             "spending": [t["spending"] for t in totals],
             "income": [t["income"] for t in totals],
             "partial": [t["month"] not in complete for t in totals],
             "cats": [c["category"] for c in cats[:10]],
             "catTotals": [c["total"] for c in cats[:10]],
-        }),
+        },
         balances=analytics.latest_balances(conn),
         savings_pending=savings.total_pending(conn),
     )
@@ -396,7 +417,7 @@ def networth_page(request: Request, range: str = "1y", conn: sqlite3.Connection 
                   wallets=crypto.wallets(conn), prices=crypto.status(conn),
                   change_30=networth.change(full, 30), change_365=networth.change(full, 365),
                   groups=networth.GROUPS, labels=networth.GROUP_LABELS, types=ACCOUNT_TYPES,
-                  chart=json.dumps({"dates": [p["date"] for p in points], "net": [p["net"] for p in points]}),
+                  chart={"dates": [p["date"] for p in points], "net": [p["net"] for p in points]},
                   today=date.today().isoformat())
 
 

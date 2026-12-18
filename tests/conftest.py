@@ -29,3 +29,4 @@ def _test_client_is_this_computer(monkeypatch):
 
     real = auth.is_local
     monkeypatch.setattr(auth, "is_local", lambda host: host == "testclient" or real(host))
+    monkeypatch.setattr(auth, "LOCAL_NAMES", auth.LOCAL_NAMES | {"testserver"})  # TestClient's Host header

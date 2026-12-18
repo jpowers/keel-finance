@@ -73,7 +73,7 @@
 
 <script>
 (() => {
-  const d = {{ chart|safe }};
+  const d = {{ chart|tojson }};
   const css = getComputedStyle(document.documentElement);
   const v = n => css.getPropertyValue(n).trim();
   const fmt = x => "$" + Math.round(x).toLocaleString();
