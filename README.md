@@ -12,11 +12,16 @@ listens on `127.0.0.1`.
 
 ## Quick start
 
+Runs on Windows, macOS and Linux. You need [uv](https://docs.astral.sh/uv/getting-started/installation/),
+which installs the right Python for you.
+
 ```bash
 uv sync
 cp .env.example .env && chmod 600 .env   # then paste your API key into .env (optional, enables Claude)
 uv run keel                      # opens http://127.0.0.1:8765
 ```
+
+On Windows (PowerShell), use `copy .env.example .env` instead of the second line.
 
 Settings are read from `.env` in the project folder, then `~/.keel-finance/.env`. Variables
 already set in your shell take precedence over both. `.env` is git-ignored.
@@ -32,15 +37,15 @@ Net worth, More). To open it from your phone on your home Wi-Fi:
 
 1. Add a passcode to `.env`: `KEEL_PASSCODE=something-long` (6+ characters).
 2. Start with `uv run keel --lan` (or set `KEEL_LAN=1`). It prints the address
-   to open, like `http://your-mac.local:8765`. If macOS asks whether to accept incoming
-   connections, allow it.
+   to open, like `http://192.168.1.20:8765` (on a Mac, also `http://your-mac.local:8765`).
+   If your firewall asks whether to allow incoming connections, allow it.
 3. On the phone, open that address, sign in once (it remembers the phone for 90 days), then
    Share → **Add to Home Screen**.
 
 This computer never asks for the passcode. Without one, the app refuses to open to the network.
-It's plain HTTP on your home network, so don't use it on public Wi-Fi, and your Mac has to be
-awake with the app running. To reach it away from home, a private network like Tailscale works:
-connect to the Mac's Tailscale address directly, not through `tailscale serve`.
+It's plain HTTP on your home network, so don't use it on public Wi-Fi, and your computer has to
+be awake with the app running. To reach it away from home, a private network like Tailscale works:
+connect to the computer's Tailscale address directly, not through `tailscale serve`.
 
 ## Getting your data in
 
